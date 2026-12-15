@@ -1,0 +1,126 @@
+{
+ "type": "FeatureCollection",
+ "name": "AR-43-d Colihuire-Huatajcucho (INGEMMET 2015)",
+ "features": [
+  {
+   "type": "Feature",
+   "properties": {
+    "codigo": "AR-43-d",
+    "nombre": "Falla Colihuire-Huatajcucho",
+    "tramo": "tramo occidental",
+    "fuente": "Benavente et al. (2017), Mapa Neotectonico Region Arequipa (INGEMMET, 2015); digitalizado del PDF, precision ~1 km"
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      -71.88529,
+      -15.75972
+     ],
+     [
+      -71.88809,
+      -15.75892
+     ],
+     [
+      -71.89169,
+      -15.75772
+     ],
+     [
+      -71.89648,
+      -15.75692
+     ],
+     [
+      -71.90128,
+      -15.75612
+     ],
+     [
+      -71.90607,
+      -15.75532
+     ],
+     [
+      -71.90967,
+      -15.75452
+     ],
+     [
+      -71.91207,
+      -15.75372
+     ],
+     [
+      -71.91607,
+      -15.75132
+     ],
+     [
+      -71.91966,
+      -15.74892
+     ],
+     [
+      -71.92206,
+      -15.74732
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "codigo": "AR-43-d",
+    "nombre": "Falla Colihuire-Huatajcucho",
+    "tramo": "tramo oriental",
+    "fuente": "Benavente et al. (2017), Mapa Neotectonico Region Arequipa (INGEMMET, 2015); digitalizado del PDF, precision ~1 km"
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      -71.84852,
+      -15.77771
+     ],
+     [
+      -71.84332,
+      -15.78091
+     ],
+     [
+      -71.83373,
+      -15.78411
+     ],
+     [
+      -71.82854,
+      -15.78811
+     ],
+     [
+      -71.82134,
+      -15.79251
+     ],
+     [
+      -71.81375,
+      -15.79731
+     ],
+     [
+      -71.80855,
+      -15.80171
+     ],
+     [
+      -71.80136,
+      -15.80371
+     ],
+     [
+      -71.79256,
+      -15.8073
+     ],
+     [
+      -71.78257,
+      -15.8093
+     ],
+     [
+      -71.77538,
+      -15.8113
+     ],
+     [
+      -71.76419,
+      -15.8129
+     ]
+    ]
+   }
+  }
+ ]
+}

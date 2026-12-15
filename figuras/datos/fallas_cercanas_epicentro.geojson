@@ -1,0 +1,520 @@
+{
+ "type": "FeatureCollection",
+ "name": "Fallas cercanas al epicentro (INGEMMET 2015)",
+ "features": [
+  {
+   "type": "Feature",
+   "properties": {
+    "codigo": "AR-43-g",
+    "nombre": "Pungo-Hornillo",
+    "dist_epicentro_IGP_km": 6.7,
+    "longitud_km": 4.0,
+    "rumbo_aprox": 135,
+    "idx_pdf": 1945,
+    "fuente": "INGEMMET (2015), Mapa Neotectónico Región Arequipa; digitalizado del PDF, precisión ~1 km",
+    "tipo": "Activa (sin símbolo de movimiento)"
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      -71.71942,
+      -15.74492
+     ],
+     [
+      -71.71503,
+      -15.74812
+     ],
+     [
+      -71.70903,
+      -15.75372
+     ],
+     [
+      -71.70423,
+      -15.75852
+     ],
+     [
+      -71.70224,
+      -15.76052
+     ],
+     [
+      -71.69904,
+      -15.76492
+     ],
+     [
+      -71.69344,
+      -15.77012
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "codigo": "AR-43-h",
+    "nombre": "Hualca Hualca-Jatun Rumi",
+    "dist_epicentro_IGP_km": 1.3,
+    "longitud_km": 16.0,
+    "rumbo_aprox": 131,
+    "idx_pdf": 2101,
+    "fuente": "INGEMMET (2015), Mapa Neotectónico Región Arequipa; digitalizado del PDF, precisión ~1 km",
+    "tipo": "Activa Normal Sinestral"
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      -71.68865,
+      -15.85249
+     ],
+     [
+      -71.69384,
+      -15.85129
+     ],
+     [
+      -71.70383,
+      -15.84689
+     ],
+     [
+      -71.71023,
+      -15.84369
+     ],
+     [
+      -71.71543,
+      -15.83929
+     ],
+     [
+      -71.71862,
+      -15.8369
+     ],
+     [
+      -71.72262,
+      -15.8341
+     ],
+     [
+      -71.72582,
+      -15.8309
+     ],
+     [
+      -71.73221,
+      -15.8265
+     ],
+     [
+      -71.7418,
+      -15.8217
+     ],
+     [
+      -71.7506,
+      -15.8173
+     ],
+     [
+      -71.75419,
+      -15.8153
+     ],
+     [
+      -71.75859,
+      -15.8081
+     ],
+     [
+      -71.76099,
+      -15.8057
+     ],
+     [
+      -71.76459,
+      -15.80371
+     ],
+     [
+      -71.76698,
+      -15.80131
+     ],
+     [
+      -71.77058,
+      -15.79691
+     ],
+     [
+      -71.77458,
+      -15.79091
+     ],
+     [
+      -71.78177,
+      -15.78571
+     ],
+     [
+      -71.78657,
+      -15.78011
+     ],
+     [
+      -71.79176,
+      -15.77132
+     ],
+     [
+      -71.79416,
+      -15.76572
+     ],
+     [
+      -71.79856,
+      -15.76132
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "codigo": "sin código",
+    "nombre": "",
+    "dist_epicentro_IGP_km": 2.7,
+    "longitud_km": 8.6,
+    "rumbo_aprox": 109,
+    "idx_pdf": 2469,
+    "fuente": "INGEMMET (2015), Mapa Neotectónico Región Arequipa; digitalizado del PDF, precisión ~1 km",
+    "tipo": "Activa (sin símbolo de movimiento)"
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      -71.77298,
+      -15.76852
+     ],
+     [
+      -71.76658,
+      -15.76972
+     ],
+     [
+      -71.75739,
+      -15.77212
+     ],
+     [
+      -71.7454,
+      -15.77571
+     ],
+     [
+      -71.73661,
+      -15.77851
+     ],
+     [
+      -71.72742,
+      -15.78171
+     ],
+     [
+      -71.72102,
+      -15.78531
+     ],
+     [
+      -71.71303,
+      -15.78891
+     ],
+     [
+      -71.70503,
+      -15.79091
+     ],
+     [
+      -71.69784,
+      -15.79371
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "codigo": "sin código",
+    "nombre": "",
+    "dist_epicentro_IGP_km": 6.7,
+    "longitud_km": 2.8,
+    "rumbo_aprox": 150,
+    "idx_pdf": 2470,
+    "fuente": "INGEMMET (2015), Mapa Neotectónico Región Arequipa; digitalizado del PDF, precisión ~1 km",
+    "tipo": "Activa (sin símbolo de movimiento)"
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      -71.77138,
+      -15.71813
+     ],
+     [
+      -71.76858,
+      -15.72173
+     ],
+     [
+      -71.76539,
+      -15.72573
+     ],
+     [
+      -71.76379,
+      -15.72893
+     ],
+     [
+      -71.76139,
+      -15.73333
+     ],
+     [
+      -71.75819,
+      -15.74012
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "codigo": "sin código",
+    "nombre": "",
+    "dist_epicentro_IGP_km": 4.3,
+    "longitud_km": 6.2,
+    "rumbo_aprox": 160,
+    "idx_pdf": 2471,
+    "fuente": "INGEMMET (2015), Mapa Neotectónico Región Arequipa; digitalizado del PDF, precisión ~1 km",
+    "tipo": "Activa Inversa"
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      -71.78817,
+      -15.78811
+     ],
+     [
+      -71.79097,
+      -15.78331
+     ],
+     [
+      -71.79296,
+      -15.77931
+     ],
+     [
+      -71.79496,
+      -15.77291
+     ],
+     [
+      -71.79616,
+      -15.76932
+     ],
+     [
+      -71.79896,
+      -15.76532
+     ],
+     [
+      -71.79976,
+      -15.76132
+     ],
+     [
+      -71.80296,
+      -15.75452
+     ],
+     [
+      -71.80455,
+      -15.75012
+     ],
+     [
+      -71.80535,
+      -15.74532
+     ],
+     [
+      -71.80615,
+      -15.74132
+     ],
+     [
+      -71.80815,
+      -15.73573
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "codigo": "sin código",
+    "nombre": "",
+    "dist_epicentro_IGP_km": 6.9,
+    "longitud_km": 7.0,
+    "rumbo_aprox": 150,
+    "idx_pdf": 2474,
+    "fuente": "INGEMMET (2015), Mapa Neotectónico Región Arequipa; digitalizado del PDF, precisión ~1 km",
+    "tipo": "Activa (sin símbolo de movimiento)"
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      -71.69344,
+      -15.77012
+     ],
+     [
+      -71.68905,
+      -15.77891
+     ],
+     [
+      -71.68345,
+      -15.78851
+     ],
+     [
+      -71.67786,
+      -15.79771
+     ],
+     [
+      -71.67146,
+      -15.8093
+     ],
+     [
+      -71.66507,
+      -15.8185
+     ],
+     [
+      -71.66107,
+      -15.8249
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "codigo": "sin código",
+    "nombre": "",
+    "dist_epicentro_IGP_km": 7.1,
+    "longitud_km": 9.0,
+    "rumbo_aprox": 142,
+    "idx_pdf": 2475,
+    "fuente": "INGEMMET (2015), Mapa Neotectónico Región Arequipa; digitalizado del PDF, precisión ~1 km",
+    "tipo": "Activa Inversa"
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      -71.78857,
+      -15.85249
+     ],
+     [
+      -71.79097,
+      -15.85049
+     ],
+     [
+      -71.79376,
+      -15.84889
+     ],
+     [
+      -71.79816,
+      -15.84689
+     ],
+     [
+      -71.80136,
+      -15.84489
+     ],
+     [
+      -71.80376,
+      -15.84249
+     ],
+     [
+      -71.80615,
+      -15.84009
+     ],
+     [
+      -71.80895,
+      -15.8369
+     ],
+     [
+      -71.81175,
+      -15.8337
+     ],
+     [
+      -71.81415,
+      -15.8313
+     ],
+     [
+      -71.81655,
+      -15.8289
+     ],
+     [
+      -71.81774,
+      -15.8277
+     ],
+     [
+      -71.81974,
+      -15.8265
+     ],
+     [
+      -71.82174,
+      -15.8249
+     ],
+     [
+      -71.82294,
+      -15.8229
+     ],
+     [
+      -71.82374,
+      -15.8221
+     ],
+     [
+      -71.82534,
+      -15.8201
+     ],
+     [
+      -71.82734,
+      -15.8173
+     ],
+     [
+      -71.82934,
+      -15.8149
+     ],
+     [
+      -71.83013,
+      -15.8125
+     ],
+     [
+      -71.83173,
+      -15.8105
+     ],
+     [
+      -71.83253,
+      -15.8093
+     ],
+     [
+      -71.83293,
+      -15.8077
+     ],
+     [
+      -71.83293,
+      -15.8057
+     ],
+     [
+      -71.83293,
+      -15.80491
+     ],
+     [
+      -71.83333,
+      -15.80291
+     ],
+     [
+      -71.83333,
+      -15.80251
+     ],
+     [
+      -71.83453,
+      -15.80011
+     ],
+     [
+      -71.83573,
+      -15.79771
+     ],
+     [
+      -71.83733,
+      -15.79491
+     ],
+     [
+      -71.83813,
+      -15.79371
+     ],
+     [
+      -71.83893,
+      -15.79051
+     ]
+    ]
+   }
+  }
+ ]
+}

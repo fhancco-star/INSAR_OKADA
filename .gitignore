@@ -1,0 +1,38 @@
+# --- Datos pesados o descargables (ver README) ---
+dem/
+**/dem/
+*.tif
+*.tiff
+
+# --- Salidas que se regeneran al ejecutar los scripts ---
+salida/
+**/salida/
+
+# --- Archivos auxiliares de LaTeX ---
+*.aux
+*.log
+*.bbl
+*.bcf
+*.blg
+*.out
+*.toc
+*.run.xml
+*.synctex.gz
+*.fls
+*.fdb_latexmk
+
+# --- Python / Jupyter ---
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.venv/
+venv/
+
+# --- Documentos de terceros y de revisión (no publicar) ---
+REFERENCIAS_PDF/
+REVISION/
+
+# --- Sistema ---
+Thumbs.db
+desktop.ini
+.DS_Store

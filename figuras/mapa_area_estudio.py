@@ -33,7 +33,14 @@
 from pathlib import Path
 
 # ----------------------- CONFIGURACIÓN -----------------------
-SALIDA = Path(r"C:\Users\Usuario\Desktop\VS_TAREAS\INSAR\SCRIPTS\area_estudio")
+# Rutas relativas a la carpeta de este script (o a la carpeta de trabajo, si se ejecuta como notebook).
+try:
+    BASE = Path(__file__).resolve().parent
+except NameError:
+    BASE = Path.cwd()
+DATOS = BASE / "datos"      # GeoJSON de fallas y límites de países
+DEM_DIR = BASE / "dem"      # GeoTIFF del DEM (no incluido en el repositorio; ver README)
+SALIDA = BASE / "salida"    # aquí se guardan el PNG y el PDF
 NOMBRE = "mapa_area_estudio"          # nombre base de los archivos de salida
 DPI = 300
 
@@ -41,16 +48,16 @@ DPI = 300
 EXTENT = (-72.05, -71.35, -16.00, -15.45)
 
 # DEM opcional (GeoTIFF en EPSG:4326, p. ej. Copernicus 30 m). None = fondo liso.
-DEM_PATH = SALIDA / "dem" / "dem_copernicus_glo30_colca.tif"   # Copernicus GLO-30 (30 m); None = fondo liso
+DEM_PATH = DEM_DIR / "dem_copernicus_glo30_colca.tif"   # Copernicus GLO-30 (30 m); None = fondo liso
 
 # Traza digitalizada (GeoJSON en EPSG:4326) del Mapa Neotectónico de Arequipa (INGEMMET, 2015).
-TRAZA_PATH = SALIDA / "datos" / "falla_AR43d_colihuire_huatajcucho.geojson"   # AR-43-d, INGEMMET (2015); None = traza esquemática
+TRAZA_PATH = DATOS / "falla_AR43d_colihuire_huatajcucho.geojson"   # AR-43-d, INGEMMET (2015); None = traza esquemática
 
 # Otras fallas del mismo mapa a < 7.5 km del epicentro IGP (GeoJSON propio, digitalizado del PDF).
 # Límites de países (Natural Earth 1:50m, dominio público) para el mapa de ubicación de Perú.
-PAISES_PATH = SALIDA / "datos" / "naturalearth" / "ne_50m_admin_0_countries.geojson"   # None = sin inset
+PAISES_PATH = DATOS / "naturalearth" / "ne_50m_admin_0_countries.geojson"   # None = sin inset
 COLOR_FALLA = {"AR-43-h": "#7b2cbf", "AR-43-g": "darkorange"}   # el resto ("sin código") en naranja discontinuo
-FALLAS_CERCANAS_PATH = SALIDA / "datos" / "fallas_cercanas_epicentro.geojson"   # None = no dibujar
+FALLAS_CERCANAS_PATH = DATOS / "fallas_cercanas_epicentro.geojson"   # None = no dibujar
 
 # Contornos de las escenas Sentinel-1 (opcional), 4 vértices (lon, lat) por escena.
 ESCENAS = {
@@ -143,6 +150,12 @@ def cargar_paises():
 
 def cargar_dem():
     if not DEM_PATH:
+        return None
+    if not Path(DEM_PATH).exists():
+        print("AVISO: no se encontró el DEM en", DEM_PATH,
+              "\n  El mapa se dibujará con fondo liso, sin relieve sombreado."
+              "\n  Para el relieve, descargue las teselas Copernicus GLO-30 S16_00_W072_00 y S16_00_W073_00,"
+              "\n  únalas en un mosaico (GeoTIFF, EPSG:4326) y guárdelo con ese nombre en la carpeta 'dem'.")
         return None
     import rasterio
     from rasterio.windows import from_bounds, bounds as wbounds
