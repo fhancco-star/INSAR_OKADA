@@ -87,9 +87,11 @@ VOLCANES = [
 
 # Epicentros
 EPI_IGP  = (-71.75, -15.80)     # Tavera (2023), Tabla 1 (evento M5.2): -15.80, -71.75, 11 km
-EPI_USGS = (-71.589, -15.665)   # aprox.: 3 km al SSE de Chivay; reemplazar por ComCat (us7000k5zj)
+EPI_USGS = (-71.5943, -15.6647)   # origen USGS (ComCat, us7000k5zj): 3 km al SSE de Chivay, prof. 10 km, Mww 5.4
+CENTROIDE_USGS = (-71.7242, -15.7752)   # centroide del tensor de momento (ComCat, derived-*): prof. 17.5 km
+POS_MECANISMO = (-71.600, -15.855)      # dónde se dibuja el mecanismo focal (se une al centroide con una línea)
 
-# Mecanismo focal USGS (rumbo, buzamiento, rake): planos nodales
+# Mecanismo focal USGS (rumbo, buzamiento, rake): planos nodales (ComCat: 255.79/41.78/-106.81 y 97.84/50.37/-75.51)
 USGS_PLANOS = [(256, 42, -107), (98, 50, -76)]
 USGS_MECANISMO = USGS_PLANOS[0]
 
@@ -241,15 +243,19 @@ for nombre, lon, lat in POBLADOS:
 ax.plot(*EPI_IGP, marker="*", ms=17, mfc="gold", mec="k", ls="", zorder=7)
 ax.plot(*EPI_USGS, marker="*", ms=14, mfc="deepskyblue", mec="k", ls="", zorder=7)
 
-# --- mecanismo focal USGS (esquina superior izquierda) ---
+# --- centroide USGS y mecanismo focal (dibujado aparte y unido al centroide por una línea) ---
+ax.plot([CENTROIDE_USGS[0], POS_MECANISMO[0]], [CENTROIDE_USGS[1], POS_MECANISMO[1]],
+        color="k", lw=0.8, ls=(0, (2, 2)), zorder=7)
+ax.plot(*CENTROIDE_USGS, marker="D", ms=6, mfc="deepskyblue", mec="k", ls="", zorder=8)
 try:
     from obspy.imaging.beachball import beach
-    bx, by = EXTENT[0]+0.07, EXTENT[3]-0.07
+    bx, by = POS_MECANISMO
     bb = beach(USGS_MECANISMO, xy=(bx, by), width=0.045, linewidth=0.8,
                facecolor="k", edgecolor="k", zorder=8)
     ax.add_collection(bb)
-    ax.annotate("Mecanismo USGS", (bx, by), xytext=(0, -22), textcoords="offset points", zorder=9,
-                ha="center", fontsize=7.5)
+    ax.annotate("Mecanismo USGS\n(centroide, 17.5 km)", (bx, by), xytext=(0, -24), textcoords="offset points",
+                zorder=9, ha="center", fontsize=7,
+                bbox=dict(boxstyle="round,pad=0.15", fc="white", ec="none", alpha=0.75))
 except ImportError:
     print("obspy no está instalado: se omite el mecanismo focal (pip install obspy).")
 
@@ -282,6 +288,7 @@ if PAISES_PATH:
 # --- leyenda ---
 h = [Line2D([], [], marker="*", ms=13, mfc="gold", mec="k", ls="", label="Epicentro IGP"),
      Line2D([], [], marker="*", ms=11, mfc="deepskyblue", mec="k", ls="", label="Epicentro USGS"),
+     Line2D([], [], marker="D", ms=6, mfc="deepskyblue", mec="k", ls="", label="Centroide USGS"),
      Line2D([], [], color="firebrick", lw=2.2,
             label="Falla Colihuire–Huatajcucho (AR-43-d)" + ("" if TRAZA_PATH else " (esquemática)")),
      Line2D([], [], color=COLOR_FALLA["AR-43-h"], lw=1.8, label="AR-43-h Hualca Hualca–Jatun Rumi"),

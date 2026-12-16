@@ -3,6 +3,11 @@ dem/
 **/dem/
 *.tif
 *.tiff
+*.img
+*.hdr
+*.dim
+datos_insar/
+**/datos_insar/
 
 # --- Salidas que se regeneran al ejecutar los scripts ---
 salida/
