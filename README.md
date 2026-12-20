@@ -65,7 +65,7 @@ fragmentos `.tex`) en una subcarpeta `salida/` junto al script. Leen los GeoJSON
 | `descomposicion/descomposicion_2p5d.py` | `numpy pandas rasterio matplotlib` |
 | `okada_pyrocko/inversion_okada_pyrocko.py` | además `scipy` y `pyrocko` (la inversión con multiarranque tarda varios minutos) |
 | `okada_pyrocko/inversion_covarianza.py` | los mismos que el anterior (la primera vez lee los productos InSAR); tarda cerca de una hora y usa hasta 8 GB de memoria |
-| `okada_pyrocko/consistencia_detectabilidad.py` | los mismos que el anterior |
+| `okada_pyrocko/consistencia_detectabilidad.py` | los mismos que el anterior; dibuja también el mapa de consistencia (`python consistencia_detectabilidad.py figura` lo rehace sin repetir los ajustes) |
 | `correccion_troposferica/tabla_gacos.py` | `numpy pandas rasterio matplotlib` |
 | `pares_control/pares_control.py` | `numpy pandas rasterio matplotlib scipy` |
 | `pares_control/prueba_nula.py` | `numpy pandas` (lee `salida/bloques_control.npz`, que escribe el script anterior) |

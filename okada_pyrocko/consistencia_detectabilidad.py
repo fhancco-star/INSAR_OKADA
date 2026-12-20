@@ -8,7 +8,8 @@
 #    contraste local con las ventanas de prueba_nula.py (media del círculo menos mediana de la corona), que se compara con el contraste
 #    más negativo del par de control de cada geometría (control_prueba_nula.csv, máscara de coherencia 0.6).
 # Ejecutar tras inversion_covarianza.py (opción `ajustes`) y pares_control/prueba_nula.py. La primera vez lee los rásteres y guarda los bloques.
-# Salidas (en la subcarpeta salida/): consistencia_geometrias.csv, detectabilidad.csv, detectabilidad_umbral.csv
+# Salidas (en la subcarpeta salida/): consistencia_geometrias.csv, detectabilidad.csv, detectabilidad_umbral.csv y el mapa
+# consistencia_N115.png/pdf. Con el argumento `figura` solo se rehace el mapa a partir de consistencia_geometrias.csv (sin repetir los ajustes).
 
 # %%
 from pathlib import Path
@@ -103,7 +104,58 @@ def cruce(z, c, u):
     i = i[-1]; return z[i] if i == z.size - 1 else z[i] + (c[i] - u) / (c[i] - c[i + 1]) * (z[i + 1] - z[i])
 
 
+VENTANA_FIG = (-71.9, -71.6, -15.95, -15.65)   # misma ventana (lon mín, lon máx, lat mín, lat máx) que la figura del ajuste conjunto
+
+
+def figura_consistencia(esc="N115", ventana=VENTANA_FIG):
+    """Mapa de la prueba de consistencia: la fuente ajustada con una sola geometría, proyectada sin reajustar a la otra
+    (allí solo se ajusta una rampa). Lee consistencia_geometrias.csv. Contornos: predicción con rampa en -12, -8 y -4 mm."""
+    import matplotlib; matplotlib.use("Agg"); import matplotlib.pyplot as plt
+    from matplotlib.patches import Polygon
+    C = pd.read_csv(SALIDA / "consistencia_geometrias.csv", encoding="utf-8-sig"); C = C[C.escenario == esc].set_index("ajuste")
+    lon0, lat0 = -71.75, -15.80; kl = 111.32 * math.cos(math.radians(lat0))
+    geo = lambda E, N: (lon0 + np.asarray(E) / kl, lat0 + np.asarray(N) / 110.54)
+
+    def plano(p):
+        s, di = math.radians(p[3]), math.radians(p[4]); us = np.array([math.sin(s), math.cos(s)]); ud = np.array([math.cos(s), -math.sin(s)])
+        h = p[6] * math.cos(di); arr, aba = p[:2] - .5 * h * ud, p[:2] + .5 * h * ud
+        q = np.array([arr - .5 * p[5] * us, arr + .5 * p[5] * us, aba + .5 * p[5] * us, aba - .5 * p[5] * us]); return np.column_stack(geo(q[:, 0], q[:, 1]))
+
+    x0, x1, y0, y1 = ventana; tam = (0.47 * 3.2 * 72 / ((x1 - x0) * kl)) ** 2          # bloque de ~450 m
+    gE, gN = np.meshgrid(np.arange((x0 - lon0) * kl, (x1 - lon0) * kl, .25), np.arange((y0 - lat0) * 110.54, (y1 - lat0) * 110.54, .25))
+    pc = plano(C.loc["conjunto", NOMBRES].to_numpy(float))
+    fig, axs = plt.subplots(2, 3, figsize=(11, 7.6), sharex=True, sharey=True)
+    for i, (aj, k, nom, usado) in enumerate((("solo D", "A", "Ascendente", "descendente"), ("solo A", "D", "Descendente", "ascendente"))):
+        q = C.loc[aj]; p = q[NOMBRES].to_numpy(float); pp = plano(p); zc = p[2] + .5 * p[6] * math.sin(math.radians(p[4]))
+        d, E, N, _ = datos(k); m = desplazamiento(p, -90.0, E, N, q.slip_m) @ vector_los(k); R = np.column_stack([np.ones_like(E), E, N])
+        cr = np.linalg.lstsq(R, d - m, rcond=None)[0]; m = m + R @ cr; lim = float(np.percentile(np.abs(d), 98)); lo, la = geo(E, N)
+        mg = (desplazamiento(p, -90.0, gE, gN, q.slip_m) @ vector_los(k)).reshape(gE.shape) + cr[0] + cr[1] * gE + cr[2] * gN
+        for j, (tit, v) in enumerate((("Observado", d), (f"Predicción de la fuente\najustada con el {usado}", m), ("Residual", d - m))):
+            ax = axs[i, j]; sc = ax.scatter(lo, la, c=v, s=tam, cmap="RdBu", vmin=-lim, vmax=lim, marker="s", linewidths=0)
+            if j == 0:
+                cs = ax.contour(*geo(gE, gN), mg, levels=[-12, -8, -4], colors="k", linewidths=.8, linestyles="solid")
+                ax.clabel(cs, fmt="%d", fontsize=7, inline_spacing=2)
+            ax.add_patch(Polygon(pc, closed=True, fill=False, ec="0.35", lw=1.0, ls="--"))
+            ax.add_patch(Polygon(pp, closed=True, fill=False, ec="k", lw=1.0)); ax.plot(pp[:2, 0], pp[:2, 1], color="k", lw=2.2)
+            ax.plot(lon0, lat0, marker="*", ms=12, mfc="gold", mec="k", ls=""); ax.set_title(f"{nom}: {tit}", fontsize=9)
+            ax.set_xlim(x0, x1); ax.set_ylim(y0, y1); ax.set_aspect(1 / math.cos(math.radians(lat0))); ax.grid(ls=":", lw=.4, alpha=.6)
+            if i == 1: ax.set_xlabel("Longitud (°)")
+            if j == 0: ax.set_ylabel("Latitud (°)")
+            if j == 1:
+                ax.text(.03, .03, f"Fuente del {usado}:\n$M_w$ {q.Mw:.2f}, buzamiento {p[4]:.0f}°\ncentroide a {zc:.1f} km", transform=ax.transAxes,
+                        fontsize=7.5, va="bottom", bbox=dict(boxstyle="round,pad=0.3", fc="white", ec="0.5", alpha=.9))
+        fig.colorbar(sc, ax=axs[i, :], fraction=.015, pad=.01, label="LOS (mm)")
+    fig.suptitle(f"Prueba de consistencia (rumbo {p[3]:.0f}°): cada fuente se ajustó con una sola geometría y se proyecta, sin reajustar, a la otra", fontsize=10)
+    for e in ("png", "pdf"): fig.savefig(SALIDA / f"consistencia_{esc}.{e}", dpi=300, bbox_inches="tight")
+    plt.close(fig)
+
+
+
 if __name__ == "__main__":
+    import sys
+    if sys.argv[1:] == ["figura"]:                 # solo el mapa, a partir de consistencia_geometrias.csv
+        if not (SALIDA / "consistencia_geometrias.csv").exists(): raise SystemExit("Falta salida/consistencia_geometrias.csv: ejecute antes este script sin argumentos")
+        preparar(); figura_consistencia(); raise SystemExit
     for r, s in ((SALIDA / "covarianza_inversion.csv", "okada_pyrocko/inversion_covarianza.py"), (CONTROL, "pares_control/prueba_nula.py")):
         if not r.exists(): raise SystemExit(f"Falta {r.name}: ejecute antes {s}")
     preparar()
@@ -126,7 +178,7 @@ if __name__ == "__main__":
                           min_A=m["A"][0], E_A=m["A"][1], N_A=m["A"][2], min_D=m["D"][0], E_D=m["D"][1], N_D=m["D"][2],
                           separacion_km=math.hypot(m["A"][1] - m["D"][1], m["A"][2] - m["D"][2])))
     C = pd.DataFrame(filas); C.to_csv(SALIDA / "consistencia_geometrias.csv", index=False, float_format="%.3f", encoding="utf-8-sig")
-    print(C.round(2).T.to_string())
+    print(C.round(2).T.to_string()); figura_consistencia()
     D = pd.DataFrame(det); D.to_csv(SALIDA / "detectabilidad.csv", index=False, float_format="%.3f", encoding="utf-8-sig")
     print(D[D.z_centroide.isin([2.5, 3, 4, 5, 6, 8, 11, 17.5])].round(2).to_string())
     K = pd.read_csv(CONTROL, encoding="utf-8-sig"); K = K[(K.coh == .6)]
