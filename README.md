@@ -35,6 +35,9 @@ pares_control/
   covarianza_ruido.py         Semivariograma y covarianza exponencial del ruido en la zona estable; ejecutar después de pares_control.py
   tabla_lobulo.py             LOS dentro y fuera del lóbulo epicentral (Tabla 7 del artículo); ejecutar después de pares_control.py
   rangos_lobulos.py           Rangos de los lóbulos citados en las Secciones 4.1 y 4.3 (LOS y 2.5D); ejecutar después de pares_control.py
+sismicidad/
+  comcat_ver.py               Eventos del catálogo ComCat del USGS durante los pares InSAR, réplica de Mww 5.1 y distancias
+                              entre epicentros (Secciones 2.1, 2.4, 5.4 y 5.5); necesita conexión a internet
 datos_insar/                  (no incluido) productos InSAR de SNAP; ver abajo
 ```
 
@@ -72,6 +75,7 @@ fragmentos `.tex`) en una subcarpeta `salida/` junto al script. Leen los GeoJSON
 | `pares_control/covarianza_ruido.py` | `numpy pandas scipy matplotlib` (lee el mismo `bloques_control.npz`) |
 | `pares_control/tabla_lobulo.py` | `numpy pandas` (lee el mismo `bloques_control.npz`) |
 | `pares_control/rangos_lobulos.py` | `numpy pandas scipy rasterio` (lee el mismo `bloques_control.npz` y los productos InSAR cosísmicos; escribe `salida/rangos_lobulos.txt`) |
+| `sismicidad/comcat_ver.py` | ninguno (solo la biblioteca estándar); consulta el servicio FDSN del USGS y escribe `salida/comcat_eventos.csv` y `salida/comcat_resumen.txt`. El catálogo puede cambiar si el USGS revisa los eventos (consulta del artículo: 20 dic 2026) |
 
 Necesitan los productos InSAR (ver abajo). Si faltan, el script lo avisa y se detiene; si falta solo el DEM, dibuja
 los mapas sin relieve sombreado. Ejemplo (PowerShell), con los productos en `D:\`:
@@ -124,7 +128,7 @@ se publican; para reproducir los resultados hay que procesar esos pares con los 
 
 - Mapa Neotectónico de la Región Arequipa, INGEMMET (2015).
 - Informe técnico N.º 011-2023, Instituto Geofísico del Perú.
-- Mecanismo focal y evento us7000k5zj, USGS.
+- Mecanismo focal y evento us7000k5zj, USGS; réplica us7000k603 y catálogo ComCat (servicio FDSN de eventos), USGS.
 - Relieve: Copernicus GLO-30 DEM (ESA).
 - Límites de países: Natural Earth (dominio público).
 
