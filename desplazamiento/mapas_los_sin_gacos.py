@@ -34,7 +34,7 @@ SALIDA.mkdir(exist_ok=True)
 # Datos pequeños compartidos (GeoJSON de fallas y países) y DEM, en la carpeta figuras/ del repositorio
 AREA = BASE.parent / "figuras" / "datos"
 DEM_PATH = BASE.parent / "figuras" / "dem" / "dem_copernicus_glo30_colca.tif"   # no incluido (ver README)
-# Productos InSAR (GeoTIFF/ENVI de SNAP): NO están en el repositorio. Carpeta que contiene A_BD_DESC_SIN_CORR_GACOS, etc.
+# Productos InSAR (GeoTIFF/ENVI de SNAP): NO están en el repositorio. Carpeta que contiene A_BD_DESC_CORR_GACOSS y A_BD_ASC_CORR_GACOS.
 # Se puede fijar con la variable de entorno INSAR_DATOS (p. ej. INSAR_DATOS=D:\).
 DATOS_INSAR = Path(os.environ.get("INSAR_DATOS", BASE.parent / "datos_insar"))
 
@@ -52,20 +52,22 @@ def verificar_datos(rutas):
 DPI = 300
 
 # ----------------------- CONFIGURACIÓN -----------------------
-D_SIN = DATOS_INSAR / "A_BD_DESC_SIN_CORR_GACOS"
-D_ASC = DATOS_INSAR / "A_BD_ASC_SIN_CORR_GACOS"
-TC_DESC = D_SIN / "S1A_IW_SLC__1SDV_20230524T101558_split_Orb_Stack_esd_ifg_deb_dinsar_ML_flt_Unw_dsp_TC.data"
+# Solo se usan las carpetas CORR_GACOS. Se toma el desplazamiento SIN corrección GACOS:
+# desc = subset_4 y asc = subset_1 (versiones sin corregir dentro de esas carpetas).
+D_SIN = DATOS_INSAR / "A_BD_DESC_CORR_GACOSS"      # descendente (doble S)
+D_ASC = DATOS_INSAR / "A_BD_ASC_CORR_GACOS"        # ascendente
+TC_DESC = D_SIN / "subset_4_of_collocatet_fase_con_gacos_desc_dsp_TC.data"
 TC_ASC = D_ASC / "S1A_IW_SLC__1SDV_20230518T231700_split_Orb_Stack_esd_ifg_deb_dinsar_ML_flt_TC.data"
 
 PRODUCTOS = {
     "Descendente": dict(
-        los=TC_DESC / "displacement_VV_sin_GACOS.img",
+        los=TC_DESC / "displacement_VV.img",
         coh=D_SIN / "S1A_IW_SLC__1SDV_20230524T101558_split_Orb_Stack_esd_ifg_deb_dinsar_ML_flt_TC.data" / "coh_IW3_VV_24May2023_17Jun2023.img",
-        maestra="24-may-2023", esclava="17-jun-2023", archivo="los_descendente_sin_gacos"),
+        maestra="24 de mayo de 2023", esclava="17 de junio de 2023", archivo="los_descendente_sin_gacos"),
     "Ascendente": dict(
-        los=D_ASC / "IMGS" / "S1A_IW_SLC__1SDV_20230518T231700_split_Orb_Stack_esd_ifg_deb_dinsar_ML_flt_Unw_dsp_TC.tif",
+        los=D_ASC / "subset_1_of_collocatet_fase_con_gacos_asc_dsp_TC.data" / "displacement_VV.img",
         coh=TC_ASC / "coh_IW2_VV_18May2023_11Jun2023.img",
-        maestra="18-may-2023", esclava="11-jun-2023", archivo="los_ascendente_sin_gacos"),
+        maestra="18 de mayo de 2023", esclava="11 de junio de 2023", archivo="los_ascendente_sin_gacos"),
 }
 verificar_datos([d[k] for d in PRODUCTOS.values() for k in ("los", "coh")])
 FACTOR_A_MM = 1000.0          # SNAP escribe metros
@@ -241,7 +243,7 @@ def cargar_dem():
 DEM_RGB = cargar_dem()
 
 
-def dibujar_caracteristicas(ax):
+def dibujar_caracteristicas(ax, leyenda=True):
     """Mismos elementos y símbolos que la Figura 1 (leyenda, escala, norte y mapa de ubicación)."""
     lat_medio = 0.5 * (EXTENT[2] + EXTENT[3])
     for t in traza:
@@ -257,7 +259,7 @@ def dibujar_caracteristicas(ax):
                     ha="right" if izq else "left", fontsize=7, style="italic", zorder=6,
                     bbox=dict(boxstyle="round,pad=0.1", fc="white", ec="none", alpha=0.7))
     OFFS = {"Maca": ((-4, 5), "right"), "Achoma": ((0, 15), "center"), "Yanque": ((0, -13), "center"),
-            "Chivay": ((5, 5), "left"), "Cabanaconde": ((0, 6), "center")}   # evita que se pisen las etiquetas
+            "Chivay": ((5, 5), "left"), "Cabanaconde": ((6, -3), "left")}   # evita que se pisen las etiquetas
     for nombre, lon, lat in POBLADOS:
         ax.plot(lon, lat, marker="s", ms=4.5, mfc="w", mec="k", ls="", zorder=5)
         off, ha = OFFS[nombre]
@@ -276,10 +278,11 @@ def dibujar_caracteristicas(ax):
     for k, t in enumerate(("0", "10", "20 km")):
         ax.text(x0 + k * dx10, y0 + dy + 0.008, t, ha="center", fontsize=7, zorder=8,
                 bbox=dict(boxstyle="round,pad=0.05", fc="white", ec="none", alpha=0.7))
-    xn = EXTENT[1] - 0.07
-    ax.annotate("", xy=(xn, EXTENT[3] - 0.36), xytext=(xn, EXTENT[3] - 0.50),
+    xn = EXTENT[1] - (0.032 if EXTENT[1] - EXTENT[0] < 1.0 else 0.07)
+    H = EXTENT[3] - EXTENT[2]          # la flecha del norte se escala con la altura del mapa (sirve también para recortes)
+    ax.annotate("", xy=(xn, EXTENT[3] - 0.33 * H), xytext=(xn, EXTENT[3] - 0.46 * H),
                 arrowprops=dict(arrowstyle="-|>", color="k", lw=1.3), zorder=8)
-    ax.text(xn, EXTENT[3] - 0.335, "N", ha="center", va="bottom", fontsize=9, fontweight="bold", zorder=8,
+    ax.text(xn, EXTENT[3] - 0.307 * H, "N", ha="center", va="bottom", fontsize=9, fontweight="bold", zorder=8,
             bbox=dict(boxstyle="round,pad=0.05", fc="white", ec="none", alpha=0.7))
     # mapa de ubicación de Perú (abajo a la derecha)
     axi = ax.inset_axes([0.80, 0.02, 0.18, 0.27], zorder=9)
@@ -302,10 +305,16 @@ def dibujar_caracteristicas(ax):
          Line2D([], [], color="darkorange", lw=1.6, ls=(0, (4, 2)), label="Traza sin código (INGEMMET)"),
          Line2D([], [], marker="^", ms=7, mfc="saddlebrown", mec="k", ls="", label="Volcán"),
          Line2D([], [], marker="s", ms=4.5, mfc="w", mec="k", ls="", label="Poblado")]
-    ax.legend(handles=h, loc="upper left", fontsize=6.8, framealpha=0.92, borderpad=0.5, labelspacing=0.35)
+    if EXTENT[1] - EXTENT[0] < 1.0:   # ventana acercada: una sola leyenda por figura, debajo del panel (b)
+        if leyenda:
+            lg = ax.legend(handles=h, loc="upper center", bbox_to_anchor=(0.55, -0.10), fontsize=9, ncol=3, borderpad=0.5,
+                           labelspacing=0.4, columnspacing=1.2, handletextpad=0.5)
+            lg.set_in_layout(False)      # que no encoja el mapa en tight_layout
+    else:
+        ax.legend(handles=h, loc="upper left", fontsize=6.8, framealpha=0.92, borderpad=0.5, labelspacing=0.35)
 
 
-def mapa(nombre, relativo=False):
+def mapa(nombre, relativo=False, sufijo=""):
     d = datos[nombre]; p = PRODUCTOS[nombre]
     a = d["los"] - (d["ref_est"] if relativo else 0.0)
     b = d["ref"]["bounds"]
@@ -315,7 +324,7 @@ def mapa(nombre, relativo=False):
         ax.imshow(DEM_RGB[0], extent=DEM_RGB[1], origin="upper", zorder=0)   # relieve sombreado Copernicus GLO-30
     im = ax.imshow(np.ma.masked_invalid(a), extent=(b.left, b.right, b.bottom, b.top), origin="upper",
                    cmap=CMAP, vmin=lo, vmax=hi, interpolation="nearest", alpha=ALPHA_LOS, zorder=1)
-    dibujar_caracteristicas(ax)
+    dibujar_caracteristicas(ax, leyenda=nombre == "Descendente" or not sufijo)
     cb = fig.colorbar(im, ax=ax, fraction=0.04, pad=0.02, extend="both")
     cb.set_label("Desplazamiento LOS (mm)" + (", relativo a la zona estable" if relativo else ""))
     ax.text(0.985, 0.985, f"Sentinel-1A | {nombre}\nMaestra: {p['maestra']}\nEsclava: {p['esclava']}\nSin corrección GACOS",
@@ -325,8 +334,15 @@ def mapa(nombre, relativo=False):
     ax.set_aspect(1 / np.cos(np.radians(0.5 * (EXTENT[2] + EXTENT[3]))))
     ax.set_xlabel("Longitud (°)"); ax.set_ylabel("Latitud (°)")
     ax.grid(True, ls=":", lw=0.5, alpha=0.6)
+    if EXTENT[1] - EXTENT[0] < 1.0:   # letra legible al imprimir la figura a ~11 cm de ancho
+        for tx in ax.texts + [q for a_ in ax.child_axes for q in a_.texts]:
+            tx.set_fontsize(tx.get_fontsize() * 1.35)
+        for e_ in (ax, cb.ax):
+            e_.tick_params(labelsize=11.5); e_.yaxis.label.set_size(12); e_.xaxis.label.set_size(12)
     fig.tight_layout()
-    suf = "_relativo" if relativo else ""
+    if ax.get_legend() is not None:
+        ax.get_legend().set_in_layout(True)
+    suf = ("_relativo" if relativo else "") + sufijo
     for ext in ("png", "pdf"):
         fig.savefig(SALIDA / f"{p['archivo']}{suf}.{ext}", dpi=DPI, bbox_inches="tight")
     plt.close(fig)
@@ -336,6 +352,15 @@ def mapa(nombre, relativo=False):
 for nombre in PRODUCTOS:
     mapa(nombre)                    # valores del producto (sin referencia común): los del artículo
     mapa(nombre, relativo=True)     # extra: restada la mediana de la zona estable (misma referencia en ambos)
+
+# Acercamiento al área epicentral: mismos elementos y misma escala de color que el mapa completo
+VENTANA_ZOOM = (-72.0, -71.5, -16.0, -15.5)   # lon_min, lon_max, lat_min, lat_max
+EXTENT_COMPLETO, DEM_COMPLETO = EXTENT, DEM_RGB
+EXTENT = VENTANA_ZOOM
+DEM_RGB = cargar_dem()
+for nombre in PRODUCTOS:
+    mapa(nombre, sufijo="_zoom")    # archivos *_zoom.png / *_zoom.pdf
+EXTENT, DEM_RGB = EXTENT_COMPLETO, DEM_COMPLETO
 
 # %%
 # Histogramas (escena completa), para ver la distribución de cada geometría

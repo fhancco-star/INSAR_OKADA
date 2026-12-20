@@ -66,7 +66,7 @@ except NameError:                        # se ejecuta como notebook
     BASE = Path.cwd()
 CARPETA_SALIDA = BASE / "salida"         # se crea sola
 CARPETA_SALIDA.mkdir(exist_ok=True)
-# Productos InSAR de SNAP/GACOS: NO están en el repositorio. Carpeta que contiene A_BD_DESC_SIN_CORR_GACOS, etc.
+# Productos InSAR de SNAP/GACOS: NO están en el repositorio. Carpeta que contiene A_BD_DESC_CORR_GACOSS y A_BD_ASC_CORR_GACOS.
 # Se puede fijar con la variable de entorno INSAR_DATOS (p. ej. INSAR_DATOS=D:\).
 DATOS_INSAR = Path(os.environ.get("INSAR_DATOS", BASE.parent / "datos_insar"))
 
@@ -107,26 +107,29 @@ DEM = r""                   # opcional: DEM de respaldo si un producto no trae s
 
 # Cada producto: LOS sin GACOS, LOS con GACOS, coherencia y (opcional) elevación en la misma malla.
 # Un producto con todas las rutas vacías se omite (su fila de la tabla queda con [ ]).
-D_SIN = DATOS_INSAR / "A_BD_DESC_SIN_CORR_GACOS"
-D_CON = DATOS_INSAR / "A_BD_DESC_CORR_GACOS"
-TC_SIN = D_SIN / "S1A_IW_SLC__1SDV_20230524T101558_split_Orb_Stack_esd_ifg_deb_dinsar_ML_flt_Unw_dsp_TC.data"
-D_ASC = DATOS_INSAR / "A_BD_ASC_SIN_CORR_GACOS"
+# Solo se usan las carpetas CORR_GACOS (la del descendente lleva doble S). En cada una, el subset sin corrección
+# es el desplazamiento "sin GACOS" (desc = subset_4, asc = subset_1) y los demás subsets son variantes con GACOS.
+D_SIN = DATOS_INSAR / "A_BD_DESC_CORR_GACOSS"
+D_CON = D_SIN
+TC_SIN = D_SIN / "subset_4_of_collocatet_fase_con_gacos_desc_dsp_TC.data"
+D_ASC = DATOS_INSAR / "A_BD_ASC_CORR_GACOS"
+ASC_SUB = lambda n: D_ASC / f"subset_{n}_of_collocatet_fase_con_gacos_asc_dsp_TC.data"
 TC_ASC = D_ASC / "S1A_IW_SLC__1SDV_20230518T231700_split_Orb_Stack_esd_ifg_deb_dinsar_ML_flt_TC.data"
 COH_DESC = D_SIN / "S1A_IW_SLC__1SDV_20230524T101558_split_Orb_Stack_esd_ifg_deb_dinsar_ML_flt_TC.data" / "coh_IW3_VV_24May2023_17Jun2023.img"
 
 # Filas de la Tabla 5 (cosísmicos). El nombre debe ser exactamente el de la fila.
 COSISMICOS = {
     "Par descendente cosísmico": dict(
-        sin_gacos=TC_SIN / "displacement_VV_sin_GACOS.img",
-        con_gacos=D_CON / "subset_7_of_phase_con_gacos_desc_unw_dsp_TC.data" / "displacement_VV_con_GACOS_pixel_y_suma.img",
+        sin_gacos=TC_SIN / "displacement_VV.img",
+        con_gacos=D_CON / "subset_5_of_collocatet_fase_con_gacos_desc_dsp_TC.data" / "displacement_VV.img",   # subset_5 = signo correcto (pend. ~0)
         coherencia=COH_DESC,
         elevacion=TC_SIN / "elevation.img"),
-    # Ascendente: solo hay producto SIN GACOS (con_gacos vacío -> las columnas "con GACOS" quedan en NaN)
+    # Ascendente: con_gacos vacío a propósito (la corrección lo empeora; ver COMPARACION) -> columnas "con GACOS" en NaN
     "Par ascendente cosísmico": dict(
-        sin_gacos=D_ASC / "IMGS" / "S1A_IW_SLC__1SDV_20230518T231700_split_Orb_Stack_esd_ifg_deb_dinsar_ML_flt_Unw_dsp_TC.tif",
+        sin_gacos=ASC_SUB(1) / "displacement_VV.img",
         con_gacos=r"",
         coherencia=TC_ASC / "coh_IW2_VV_18May2023_11Jun2023.img",
-        elevacion=TC_ASC / "elevation_VV.img"),
+        elevacion=ASC_SUB(1) / "elevation.img"),
 }
 
 # Pares de control (puede dejarse vacío {}); se promedian en la fila "Pares de control (media)"
@@ -137,14 +140,18 @@ CONTROLES = {
 # Variantes extra del descendente con GACOS: solo van al archivo de detalle (no a la tabla),
 # para comparar versiones de la corrección.
 COMPARACION = {
-    "Desc. con GACOS (subset_5)": dict(
+    "Desc. con GACOS (subset_3, signo invertido)": dict(
         sin_gacos=COSISMICOS["Par descendente cosísmico"]["sin_gacos"],
-        con_gacos=D_CON / "subset_5_of_phase_con_gacos_desc_unw_dsp_TC.data" / "displacement_VV_con_GACOS.img",
+        con_gacos=D_CON / "subset_3_of_collocatet_fase_con_gacos_desc_dsp_TC.data" / "displacement_VV.img",
         coherencia=COH_DESC, elevacion=TC_SIN / "elevation.img"),
-    "Desc. con GACOS (subset_6, y_pixel)": dict(
-        sin_gacos=COSISMICOS["Par descendente cosísmico"]["sin_gacos"],
-        con_gacos=D_CON / "subset_6_of_phase_con_gacos_desc_unw_dsp_TC_with_pixel.data" / "displacement_VV_con_GACOS_y_pixel.img",
-        coherencia=COH_DESC, elevacion=TC_SIN / "elevation.img"),
+    "Asc. con GACOS (subset_0)": dict(
+        sin_gacos=COSISMICOS["Par ascendente cosísmico"]["sin_gacos"],
+        con_gacos=ASC_SUB(0) / "displacement_VV.img",
+        coherencia=TC_ASC / "coh_IW2_VV_18May2023_11Jun2023.img", elevacion=ASC_SUB(1) / "elevation.img"),
+    "Asc. con GACOS (subset_2, suma)": dict(
+        sin_gacos=COSISMICOS["Par ascendente cosísmico"]["sin_gacos"],
+        con_gacos=ASC_SUB(2) / "displacement_VV.img",
+        coherencia=TC_ASC / "coh_IW2_VV_18May2023_11Jun2023.img", elevacion=ASC_SUB(1) / "elevation.img"),
 }
 
 # %%

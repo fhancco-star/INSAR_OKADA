@@ -23,8 +23,17 @@ descomposicion/
   descomposicion_2p5d.py      Descomposicion 2.5D (vertical y Este-Oeste), perfil A-A' y tablas
 okada_pyrocko/
   inversion_okada_pyrocko.py  Inversion conjunta asc+desc con el modelo de Okada (pyrocko)
+  inversion_covarianza.py     La misma inversión con la covarianza espacial completa del ruido (resultado principal del artículo),
+                              incertidumbres y pruebas nulas; ejecutar después de pares_control/covarianza_ruido.py
+  consistencia_detectabilidad.py  Ajuste con una sola geometría y modelos directos por profundidad (Secciones 3.7 y 4.5);
+                              ejecutar después de la anterior y de pares_control/prueba_nula.py
 correccion_troposferica/
-  tabla_gacos.py              Efecto de GACOS en una zona estable (Tabla 5 del articulo)
+  tabla_gacos.py              Efecto de GACOS en una zona estable (Tabla 6 del articulo)
+pares_control/
+  pares_control.py            Pares sin sismo frente a pares cosísmicos: estadísticas, bloques y figura (Figura 4 del artículo)
+  prueba_nula.py              Contraste local en el par de control y en el cosísmico; ejecutar después del anterior
+  covarianza_ruido.py         Semivariograma y covarianza exponencial del ruido en la zona estable; ejecutar después de pares_control.py
+  tabla_lobulo.py             LOS dentro y fuera del lóbulo epicentral (Tabla 7 del artículo); ejecutar después de pares_control.py
 datos_insar/                  (no incluido) productos InSAR de SNAP; ver abajo
 ```
 
@@ -54,7 +63,13 @@ fragmentos `.tex`) en una subcarpeta `salida/` junto al script. Leen los GeoJSON
 | `desplazamiento/mapas_los_sin_gacos.py` | `numpy pandas rasterio matplotlib` |
 | `descomposicion/descomposicion_2p5d.py` | `numpy pandas rasterio matplotlib` |
 | `okada_pyrocko/inversion_okada_pyrocko.py` | además `scipy` y `pyrocko` (la inversión con multiarranque tarda varios minutos) |
+| `okada_pyrocko/inversion_covarianza.py` | los mismos que el anterior (la primera vez lee los productos InSAR); tarda cerca de una hora y usa hasta 8 GB de memoria |
+| `okada_pyrocko/consistencia_detectabilidad.py` | los mismos que el anterior |
 | `correccion_troposferica/tabla_gacos.py` | `numpy pandas rasterio matplotlib` |
+| `pares_control/pares_control.py` | `numpy pandas rasterio matplotlib scipy` |
+| `pares_control/prueba_nula.py` | `numpy pandas` (lee `salida/bloques_control.npz`, que escribe el script anterior) |
+| `pares_control/covarianza_ruido.py` | `numpy pandas scipy matplotlib` (lee el mismo `bloques_control.npz`) |
+| `pares_control/tabla_lobulo.py` | `numpy pandas` (lee el mismo `bloques_control.npz`) |
 
 Necesitan los productos InSAR (ver abajo). Si faltan, el script lo avisa y se detiene; si falta solo el DEM, dibuja
 los mapas sin relieve sombreado. Ejemplo (PowerShell), con los productos en `D:\`:
@@ -65,8 +80,11 @@ python desplazamiento/mapas_los_sin_gacos.py
 ```
 
 Por defecto buscan los productos en `datos_insar/` (hermana de las carpetas de scripts); la variable de entorno
-`INSAR_DATOS` indica otra carpeta. Dentro deben estar `A_BD_DESC_SIN_CORR_GACOS` y `A_BD_ASC_SIN_CORR_GACOS`
-(`tabla_gacos.py` usa además `A_BD_DESC_CORR_GACOS`), con la estructura que escribe SNAP.
+`INSAR_DATOS` indica otra carpeta. Dentro deben estar las carpetas de los pares cosísmicos, con la estructura que escribe SNAP:
+`A_BD_DESC_CORR_GACOSS` (descendente) y `A_BD_ASC_CORR_GACOS` (ascendente). En cada una, el subset sin corrección
+(`subset_4` en el descendente, `subset_1` en el ascendente) es el desplazamiento «sin GACOS»; los demás subsets son
+variantes con GACOS, que usa `tabla_gacos.py`. La coherencia procede de `…_ML_flt_TC.data` de la misma carpeta.
+Los scripts de `pares_control/` necesitan además `A_BD_DESC_PAR_CONTROL` y `A_BD_ASC_PAR_CONTROL` (pares de control, sin GACOS).
 
 ## Datos que no están en el repositorio
 
@@ -77,7 +95,8 @@ Por defecto buscan los productos en `datos_insar/` (hermana de las carpetas de s
 
 **Imágenes Sentinel-1 y productos InSAR.** No se incluyen por su tamaño. Las escenas SLC se
 descargan de Alaska Satellite Facility (ASF Vertex). Pares procesados: descendente 24 mayo–17 junio 2023
-(ruta 127, marco 643) y ascendente 18 mayo–11 junio 2023 (ruta 47, marco 1128). Los productos (SNAP 14.0.0,
+(ruta 127, marco 643) y ascendente 18 mayo–11 junio 2023 (ruta 47, marco 1128). Pares de control, anteriores al sismo:
+descendente 30 abril–24 mayo 2023 y ascendente 24 abril–18 mayo 2023 (mismas rutas). Los productos (SNAP 14.0.0,
 desplazamiento LOS en WGS84, coherencia y elevación) se generaron con el flujo de la Sección 3 del artículo y no
 se publican; para reproducir los resultados hay que procesar esos pares con los mismos parámetros.
 
@@ -85,8 +104,12 @@ se publican; para reproducir los resultados hay que procesar esos pares con los 
 
 - **Resultados preliminares:** los pares ascendente y descendente no son simultáneos y no tienen corrección GACOS;
   los dos mapas LOS no comparten referencia (se refieren a la mediana de su zona estable). La inversión de Okada
-  fija el rake y no usa covarianza de datos; su geometría no está restringida por los datos.
+  fija el rake; la covarianza del ruido se estima en la zona estable y la del par ascendente no está bien definida. El rumbo y el
+  tamaño del plano no están restringidos por los datos.
 
+- **Pares de control:** la esclava de cada par de control es la maestra de su par cosísmico, así que comparten la
+  atmósfera de esa fecha con signo opuesto; no son medidas independientes. Las ventanas de `prueba_nula.py` se
+  solapan y sus porcentajes no son valores p.
 - **Trazas de fallas:** digitalizadas a mano del Mapa Neotectónico de la Región Arequipa
   (INGEMMET, 2015), con una precisión aproximada de 1 km. El tipo de cada falla se lee de los
   símbolos de la leyenda del mapa y debe confirmarse con la fuente original.

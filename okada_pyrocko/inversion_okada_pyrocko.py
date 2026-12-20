@@ -46,7 +46,7 @@ SALIDA.mkdir(exist_ok=True)
 # Datos pequeños compartidos (GeoJSON de fallas y países) y DEM, en la carpeta figuras/ del repositorio
 AREA = BASE.parent / "figuras" / "datos"
 DEM_PATH = BASE.parent / "figuras" / "dem" / "dem_copernicus_glo30_colca.tif"   # no incluido (ver README)
-# Productos InSAR (GeoTIFF/ENVI de SNAP): NO están en el repositorio. Carpeta que contiene A_BD_DESC_SIN_CORR_GACOS, etc.
+# Productos InSAR (GeoTIFF/ENVI de SNAP): NO están en el repositorio. Carpeta que contiene A_BD_DESC_CORR_GACOSS y A_BD_ASC_CORR_GACOS.
 # Se puede fijar con la variable de entorno INSAR_DATOS (p. ej. INSAR_DATOS=D:\).
 DATOS_INSAR = Path(os.environ.get("INSAR_DATOS", BASE.parent / "datos_insar"))
 
@@ -64,16 +64,18 @@ def verificar_datos(rutas):
 DPI = 300
 
 # ----------------------- CONFIGURACIÓN -----------------------
-D_SIN = DATOS_INSAR / "A_BD_DESC_SIN_CORR_GACOS"
-D_ASC = DATOS_INSAR / "A_BD_ASC_SIN_CORR_GACOS"
-TC_DESC = D_SIN / "S1A_IW_SLC__1SDV_20230524T101558_split_Orb_Stack_esd_ifg_deb_dinsar_ML_flt_Unw_dsp_TC.data"
+# Solo se usan las carpetas CORR_GACOS. Se toma el desplazamiento SIN corrección GACOS:
+# desc = subset_4 y asc = subset_1 (versiones sin corregir dentro de esas carpetas).
+D_SIN = DATOS_INSAR / "A_BD_DESC_CORR_GACOSS"      # descendente (doble S)
+D_ASC = DATOS_INSAR / "A_BD_ASC_CORR_GACOS"        # ascendente
+TC_DESC = D_SIN / "subset_4_of_collocatet_fase_con_gacos_desc_dsp_TC.data"
 TC_ASC = D_ASC / "S1A_IW_SLC__1SDV_20230518T231700_split_Orb_Stack_esd_ifg_deb_dinsar_ML_flt_TC.data"
 GEOM = {
     "A": dict(nombre="Ascendente",
-              los=D_ASC / "IMGS" / "S1A_IW_SLC__1SDV_20230518T231700_split_Orb_Stack_esd_ifg_deb_dinsar_ML_flt_Unw_dsp_TC.tif",
+              los=D_ASC / "subset_1_of_collocatet_fase_con_gacos_asc_dsp_TC.data" / "displacement_VV.img",
               coh=TC_ASC / "coh_IW2_VV_18May2023_11Jun2023.img", theta=40.22, alpha=347.64),
     "D": dict(nombre="Descendente",
-              los=TC_DESC / "displacement_VV_sin_GACOS.img",
+              los=TC_DESC / "displacement_VV.img",
               coh=D_SIN / "S1A_IW_SLC__1SDV_20230524T101558_split_Orb_Stack_esd_ifg_deb_dinsar_ML_flt_TC.data" / "coh_IW3_VV_24May2023_17Jun2023.img",
               theta=45.04, alpha=192.93),
 }
@@ -110,7 +112,7 @@ ESCENARIOS = {
     "rumbo_libre": dict(strike=(0, 360), dip=(30, 80), L=(1, 27), W=(1, 12), ztop=(0.1, 8), dE=(-10, 10), dN=(-10, 10),
                         base=None),
 }
-ESCENARIO_FIGURA = None                # None = el de menor chi^2; o el nombre de un escenario
+ESCENARIO_FIGURA = "cartografiado_N115"   # escenario principal (rumbo cartografiado N115, fijo); None = el de menor chi^2
 
 # %%
 # ----------------------- LECTURA Y DATOS -----------------------
@@ -381,7 +383,9 @@ def figura(nombre):
             if i == 1: ax.set_xlabel("Este respecto al epicentro (km)")
             if j == 0: ax.set_ylabel("Norte respecto al epicentro (km)")
         fig.colorbar(sc, ax=axs[i, :], fraction=0.015, pad=0.01, label="LOS (mm)")
-    fig.suptitle(f"Inversión Okada (pyrocko), escenario «{nombre}»: rumbo {p[3]:.0f}°, buzamiento {p[4]:.0f}°, "
+    etiqueta = {"supuesto_N165": "escenario supuesto (N165° fijo)", "cartografiado_N115": "escenario cartografiado (N115° fijo)",
+                "rumbo_libre": "escenario de rumbo libre"}.get(nombre, nombre)
+    fig.suptitle(f"Inversión Okada (pyrocko), {etiqueta}: rumbo {p[3]:.0f}°, buzamiento {p[4]:.0f}°, "
                  f"L = {p[5]:.1f} km, W = {p[6]:.1f} km, deslizamiento {r['slip'] * 100:.1f} cm", fontsize=10)
     for ext in ("png", "pdf"):
         fig.savefig(SALIDA / f"okada_modelo_{nombre}.{ext}", dpi=DPI, bbox_inches="tight")
