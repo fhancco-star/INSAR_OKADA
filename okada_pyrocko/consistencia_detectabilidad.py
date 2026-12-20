@@ -8,8 +8,9 @@
 #    contraste local con las ventanas de prueba_nula.py (media del círculo menos mediana de la corona), que se compara con el contraste
 #    más negativo del par de control de cada geometría (control_prueba_nula.csv, máscara de coherencia 0.6).
 # Ejecutar tras inversion_covarianza.py (opción `ajustes`) y pares_control/prueba_nula.py. La primera vez lee los rásteres y guarda los bloques.
-# Salidas (en la subcarpeta salida/): consistencia_geometrias.csv, detectabilidad.csv, detectabilidad_umbral.csv y el mapa
-# consistencia_N115.png/pdf. Con el argumento `figura` solo se rehace el mapa a partir de consistencia_geometrias.csv (sin repetir los ajustes).
+# Salidas (en la subcarpeta salida/): consistencia_geometrias.csv, detectabilidad.csv, detectabilidad_umbral.csv, el mapa
+# consistencia_N115.png/pdf y la gráfica detectabilidad_profundidad.png/pdf. Con el argumento `figura` solo se rehacen las dos figuras
+# a partir de los CSV (sin repetir los ajustes).
 
 # %%
 from pathlib import Path
@@ -150,12 +151,46 @@ def figura_consistencia(esc="N115", ventana=VENTANA_FIG):
     plt.close(fig)
 
 
+def figura_detectabilidad(plano="USGS 98/50/-76", ri=2.5):
+    """Señal esperada frente a la profundidad del centroide: contraste local (ventana ri) y LOS máximo para Mw 5.2 y 5.4,
+    con el umbral del par de control y el contraste observado de cada geometría.
+    Lee detectabilidad.csv, detectabilidad_umbral.csv y covarianza_inversion.csv."""
+    import matplotlib; matplotlib.use("Agg"); import matplotlib.pyplot as plt
+    D = pd.read_csv(SALIDA / "detectabilidad.csv", encoding="utf-8-sig"); U = pd.read_csv(SALIDA / "detectabilidad_umbral.csv", encoding="utf-8-sig")
+    J = pd.read_csv(SALIDA / "covarianza_inversion.csv", encoding="utf-8-sig"); q = J[(J.caso == CASO) & (J.escenario == "N115")].iloc[0]
+    zc = q.ztop + .5 * q.W * math.sin(math.radians(q.dip))            # centroide del ajuste conjunto (km)
+    COL = {5.2: "#1f6fd1", 5.4: "#e8692a"}
+    REF = ((zc, f"centroide de\nla inversión\n({zc:.1f} km)", "left"), (11.0, "IGP\n(11 km)", "left"), (17.5, "centroide\ndel USGS\n(17.5 km)", "right"))
+    fig, axs = plt.subplots(1, 2, figsize=(11, 4.6), sharey=True)
+    for ax, (k, nom) in zip(axs, (("D", "Descendente"), ("A", "Ascendente"))):
+        for Mw in (5.2, 5.4):
+            g = D[D.Mw == Mw]; t = g.pivot_table(index="z_centroide", columns="plano", values=f"c{ri:g}_{k}").abs()
+            ax.fill_between(t.index, t.min(axis=1), t.max(axis=1), color=COL[Mw], alpha=.15, lw=0)
+            p = g[g.plano == plano].sort_values("z_centroide")
+            ax.plot(p.z_centroide, p[f"c{ri:g}_{k}"].abs(), color=COL[Mw], lw=2.2, label=f"$M_w$ {Mw}: contraste local")
+            ax.plot(p.z_centroide, p[f"max_{k}"], color=COL[Mw], lw=1.3, ls="--", label=f"$M_w$ {Mw}: LOS máximo")
+        u = U[(U.plano == plano) & (U.geometria == k) & (U.ri == ri)].iloc[0]
+        ax.axhline(u.umbral_control, color="0.25", lw=1.4, label="umbral del par de control")
+        ax.axhline(u.observado, color="0.25", lw=1.4, ls=":", label="contraste observado")
+        for z, txt, ha in REF:
+            ax.axvline(z, color="0.55", lw=1, ls="--"); ax.text(z + (.15 if ha == "left" else -.15), 85, txt, fontsize=7.5, color="0.35", va="top", ha=ha)
+        ax.set_yscale("log"); ax.set_ylim(.5, 100); ax.set_xlim(2, 18.5); ax.grid(which="both", ls=":", lw=.4, alpha=.6)
+        ax.set_title(f"{nom}: umbral {u.umbral_control:.1f} mm; contraste observado {u.observado:.1f} mm", fontsize=9.5); ax.set_xlabel("Profundidad del centroide (km)")
+    axs[0].set_ylabel("Valor absoluto (mm)")
+    h, l = axs[0].get_legend_handles_labels()
+    fig.suptitle(f"Señal esperada según la profundidad del centroide (plano {plano.replace('/-', '/−')}; ventana de {ri:g} km)", fontsize=10)
+    fig.tight_layout(rect=(0, .1, 1, 1))
+    fig.legend(h, l, loc="lower center", ncol=3, fontsize=8.5, frameon=False, bbox_to_anchor=(.5, 0))
+    for e in ("png", "pdf"): fig.savefig(SALIDA / f"detectabilidad_profundidad.{e}", dpi=300, bbox_inches="tight")
+    plt.close(fig)
+
 
 if __name__ == "__main__":
     import sys
-    if sys.argv[1:] == ["figura"]:                 # solo el mapa, a partir de consistencia_geometrias.csv
-        if not (SALIDA / "consistencia_geometrias.csv").exists(): raise SystemExit("Falta salida/consistencia_geometrias.csv: ejecute antes este script sin argumentos")
-        preparar(); figura_consistencia(); raise SystemExit
+    if sys.argv[1:] == ["figura"]:                 # solo las figuras, a partir de los CSV (sin repetir los ajustes)
+        for n in ("consistencia_geometrias.csv", "detectabilidad.csv", "detectabilidad_umbral.csv", "covarianza_inversion.csv"):
+            if not (SALIDA / n).exists(): raise SystemExit(f"Falta salida/{n}: ejecute antes inversion_covarianza.py y este script sin argumentos")
+        preparar(); figura_consistencia(); figura_detectabilidad(); raise SystemExit
     for r, s in ((SALIDA / "covarianza_inversion.csv", "okada_pyrocko/inversion_covarianza.py"), (CONTROL, "pares_control/prueba_nula.py")):
         if not r.exists(): raise SystemExit(f"Falta {r.name}: ejecute antes {s}")
     preparar()
@@ -190,4 +225,4 @@ if __name__ == "__main__":
                 U.append(dict(plano=pl, Mw=Mw, geometria=k, ri=w[0], umbral_control=-r.ctrl_min, observado=-r.cos, z_min_modelada=z[0],
                               z_umbral=cruce(z, c, -r.ctrl_min), z_observado=cruce(z, c, -r.cos)))
     U = pd.DataFrame(U); U.to_csv(SALIDA / "detectabilidad_umbral.csv", index=False, float_format="%.3f", encoding="utf-8-sig")
-    print(U.round(2).to_string())
+    print(U.round(2).to_string()); figura_detectabilidad()

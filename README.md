@@ -25,7 +25,7 @@ okada_pyrocko/
   inversion_okada_pyrocko.py  Inversion conjunta asc+desc con el modelo de Okada (pyrocko)
   inversion_covarianza.py     La misma inversión con la covarianza espacial completa del ruido (resultado principal del artículo),
                               incertidumbres y pruebas nulas; ejecutar después de pares_control/covarianza_ruido.py
-  consistencia_detectabilidad.py  Ajuste con una sola geometría y modelos directos por profundidad (Secciones 3.7 y 4.5);
+  consistencia_detectabilidad.py  Ajuste con una sola geometría y modelos directos por profundidad (Secciones 3.7, 4.5 y 4.6);
                               ejecutar después de la anterior y de pares_control/prueba_nula.py
 correccion_troposferica/
   tabla_gacos.py              Efecto de GACOS en una zona estable (Tabla 6 del articulo)
@@ -65,7 +65,7 @@ fragmentos `.tex`) en una subcarpeta `salida/` junto al script. Leen los GeoJSON
 | `descomposicion/descomposicion_2p5d.py` | `numpy pandas rasterio matplotlib` |
 | `okada_pyrocko/inversion_okada_pyrocko.py` | además `scipy` y `pyrocko` (la inversión con multiarranque tarda varios minutos) |
 | `okada_pyrocko/inversion_covarianza.py` | los mismos que el anterior (la primera vez lee los productos InSAR); tarda cerca de una hora y usa hasta 8 GB de memoria |
-| `okada_pyrocko/consistencia_detectabilidad.py` | los mismos que el anterior; dibuja también el mapa de consistencia (`python consistencia_detectabilidad.py figura` lo rehace sin repetir los ajustes) |
+| `okada_pyrocko/consistencia_detectabilidad.py` | los mismos que el anterior; dibuja también el mapa de consistencia y la gráfica de detectabilidad según la profundidad (`python consistencia_detectabilidad.py figura` las rehace sin repetir los ajustes) |
 | `correccion_troposferica/tabla_gacos.py` | `numpy pandas rasterio matplotlib` |
 | `pares_control/pares_control.py` | `numpy pandas rasterio matplotlib scipy` |
 | `pares_control/prueba_nula.py` | `numpy pandas` (lee `salida/bloques_control.npz`, que escribe el script anterior) |
