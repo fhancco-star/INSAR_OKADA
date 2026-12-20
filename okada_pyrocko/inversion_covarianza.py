@@ -214,23 +214,29 @@ def prueba():
     print("ms/evaluación fina", round((time.time() - t) * 100, 1)); print("chi2 rampa / n: gruesa", P.chi2_rampa / P.d.size, "fina", F.chi2_rampa / F.d.size)
 
 
-def figura(caso="C30", esc="N115"):
-    """Observado, modelo (con rampa) y residual de la solución de covarianza_inversion.csv."""
+VENTANA_FIG = (-71.9, -71.6, -15.95, -15.65)   # lon mín, lon máx, lat mín, lat máx de la figura (la inversión usa todos los datos)
+
+
+def figura(caso="C30", esc="N115", ventana=VENTANA_FIG):
+    """Observado, modelo (con rampa) y residual de la solución de covarianza_inversion.csv, en longitud/latitud."""
     import matplotlib; matplotlib.use("Agg"); import matplotlib.pyplot as plt
     from matplotlib.patches import Polygon
     T = pd.read_csv(SALIDA / "covarianza_inversion.csv", encoding="utf-8-sig"); q = T[(T.caso == caso) & (T.escenario == esc)].iloc[0]; p = q[NOMBRES].to_numpy(float)
     s, di = math.radians(p[3]), math.radians(p[4]); us = np.array([math.sin(s), math.cos(s)]); ud = np.array([math.cos(s), -math.sin(s)]); c = p[:2]
     h = p[6] * math.cos(di); arr, aba = c - .5 * h * ud, c + .5 * h * ud; esq = np.array([arr - .5 * p[5] * us, arr + .5 * p[5] * us, aba + .5 * p[5] * us, aba - .5 * p[5] * us])
-    fig, axs = plt.subplots(2, 3, figsize=(11, 6.6), sharex=True, sharey=True)
+    lon0, lat0 = -71.75, -15.80; kl = 111.32 * math.cos(math.radians(lat0)); geo = lambda E, N: (lon0 + np.asarray(E) / kl, lat0 + np.asarray(N) / 110.54)
+    esq = np.column_stack(geo(esq[:, 0], esq[:, 1])); x0, x1, y0, y1 = ventana; tam = (0.47 * 3.2 * 72 / ((x1 - x0) * kl)) ** 2   # bloque de ~450 m
+    fig, axs = plt.subplots(2, 3, figsize=(11, 7.4), sharex=True, sharey=True)
     for i, (k, nom) in enumerate((("A", "Ascendente"), ("D", "Descendente"))):
         d, E, N, _ = datos(k); m = desplazamiento(p, -90.0, E, N, q.slip_m) @ vector_los(k); R = np.column_stack([np.ones_like(E), E, N])
-        m = m + R @ np.linalg.lstsq(R, d - m, rcond=None)[0]; lim = float(np.percentile(np.abs(d), 98))
+        m = m + R @ np.linalg.lstsq(R, d - m, rcond=None)[0]; lim = float(np.percentile(np.abs(d), 98)); lo, la = geo(E, N)
         for j, (tit, v) in enumerate((("Observado", d), ("Modelo (con rampa)", m), ("Residual", d - m))):
-            ax = axs[i, j]; sc = ax.scatter(E, N, c=v, s=5, cmap="RdBu", vmin=-lim, vmax=lim, marker="s", linewidths=0)
+            ax = axs[i, j]; sc = ax.scatter(lo, la, c=v, s=tam, cmap="RdBu", vmin=-lim, vmax=lim, marker="s", linewidths=0)
             ax.add_patch(Polygon(esq, closed=True, fill=False, ec="k", lw=1.0)); ax.plot(esq[:2, 0], esq[:2, 1], color="k", lw=2.2)
-            ax.plot(0, 0, marker="*", ms=11, mfc="gold", mec="k", ls=""); ax.set_title(f"{nom}: {tit}", fontsize=9); ax.set_aspect("equal"); ax.grid(ls=":", lw=.4, alpha=.6)
-            if i == 1: ax.set_xlabel("Este respecto al epicentro (km)")
-            if j == 0: ax.set_ylabel("Norte respecto al epicentro (km)")
+            ax.plot(lon0, lat0, marker="*", ms=12, mfc="gold", mec="k", ls=""); ax.set_title(f"{nom}: {tit}", fontsize=9)
+            ax.set_xlim(x0, x1); ax.set_ylim(y0, y1); ax.set_aspect(1 / math.cos(math.radians(lat0))); ax.grid(ls=":", lw=.4, alpha=.6)
+            if i == 1: ax.set_xlabel("Longitud (°)")
+            if j == 0: ax.set_ylabel("Latitud (°)")
         fig.colorbar(sc, ax=axs[i, :], fraction=.015, pad=.01, label="LOS (mm)")
     fig.suptitle(f"Inversión conjunta con la covarianza espacial del ruido: rumbo {p[3]:.0f}°, buzamiento {p[4]:.0f}°, longitud {p[5]:.1f} km, ancho {p[6]:.1f} km, deslizamiento {q.slip_m:.1f} m", fontsize=10)
     for e in ("png", "pdf"): fig.savefig(SALIDA / f"okada_covarianza_{esc}.{e}", dpi=300, bbox_inches="tight")
