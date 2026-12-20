@@ -34,6 +34,7 @@ pares_control/
   prueba_nula.py              Contraste local en el par de control y en el cosísmico; ejecutar después del anterior
   covarianza_ruido.py         Semivariograma y covarianza exponencial del ruido en la zona estable; ejecutar después de pares_control.py
   tabla_lobulo.py             LOS dentro y fuera del lóbulo epicentral (Tabla 7 del artículo); ejecutar después de pares_control.py
+  rangos_lobulos.py           Rangos de los lóbulos citados en las Secciones 4.1 y 4.3 (LOS y 2.5D); ejecutar después de pares_control.py
 datos_insar/                  (no incluido) productos InSAR de SNAP; ver abajo
 ```
 
@@ -70,6 +71,7 @@ fragmentos `.tex`) en una subcarpeta `salida/` junto al script. Leen los GeoJSON
 | `pares_control/prueba_nula.py` | `numpy pandas` (lee `salida/bloques_control.npz`, que escribe el script anterior) |
 | `pares_control/covarianza_ruido.py` | `numpy pandas scipy matplotlib` (lee el mismo `bloques_control.npz`) |
 | `pares_control/tabla_lobulo.py` | `numpy pandas` (lee el mismo `bloques_control.npz`) |
+| `pares_control/rangos_lobulos.py` | `numpy pandas scipy rasterio` (lee el mismo `bloques_control.npz` y los productos InSAR cosísmicos; escribe `salida/rangos_lobulos.txt`) |
 
 Necesitan los productos InSAR (ver abajo). Si faltan, el script lo avisa y se detiene; si falta solo el DEM, dibuja
 los mapas sin relieve sombreado. Ejemplo (PowerShell), con los productos en `D:\`:
