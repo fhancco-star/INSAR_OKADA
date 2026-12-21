@@ -217,6 +217,20 @@ def prueba():
 VENTANA_FIG = (-71.9, -71.6, -15.95, -15.65)   # lon mín, lon máx, lat mín, lat máx de la figura (la inversión usa todos los datos)
 
 
+def norte_y_escala(ax, km, lat, loc_norte="upper right", loc_escala="lower right", tam=8):
+    """Flecha del norte y barra de escala, con marco, en un panel con ejes en longitud/latitud (el norte es hacia arriba)."""
+    from matplotlib.offsetbox import AnchoredOffsetbox, DrawingArea, TextArea, VPacker
+    from matplotlib.patches import FancyArrow
+    from mpl_toolkits.axes_grid1.anchored_artists import AnchoredSizeBar
+    da = DrawingArea(tam + 2, 1.8 * tam, 0, 0)
+    da.add_artist(FancyArrow((tam + 2) / 2, 0, 0, 1.8 * tam, width=0.15 * tam, head_width=0.75 * tam, head_length=0.75 * tam,
+                             length_includes_head=True, color="k"))
+    caja = VPacker(children=[TextArea("N", textprops=dict(fontsize=tam, fontweight="bold")), da], align="center", pad=0, sep=1)
+    ax.add_artist(AnchoredOffsetbox(loc=loc_norte, child=caja, pad=0.3, borderpad=0.5, frameon=True))
+    ax.add_artist(AnchoredSizeBar(ax.transData, km / (111.32 * math.cos(math.radians(lat))), f"{km:g} km", loc_escala, pad=0.35,
+                                  borderpad=0.5, sep=3, size_vertical=0.002, frameon=True, fontproperties={"size": tam}))
+
+
 def figura(caso="C30", esc="N115", ventana=VENTANA_FIG):
     """Observado, modelo (con rampa) y residual de la solución de covarianza_inversion.csv, en longitud/latitud."""
     import matplotlib; matplotlib.use("Agg"); import matplotlib.pyplot as plt
@@ -238,9 +252,8 @@ def figura(caso="C30", esc="N115", ventana=VENTANA_FIG):
             if i == 1: ax.set_xlabel("Longitud (°)")
             if j == 0: ax.set_ylabel("Latitud (°)")
         fig.colorbar(sc, ax=axs[i, :], fraction=.015, pad=.01, label="LOS (mm)")
-    from mpl_toolkits.axes_grid1.anchored_artists import AnchoredSizeBar
-    axs[1, 0].add_artist(AnchoredSizeBar(axs[1, 0].transData, 5 / (111.32 * math.cos(math.radians(lat0))), "5 km", "lower left", pad=0.35,
-                                     borderpad=0.5, sep=3, size_vertical=0.002, frameon=True, fontproperties={"size": 8}))   # barra de escala
+    for ax in axs.flat:
+        norte_y_escala(ax, 5, lat0)   # flecha del norte y barra de escala en cada panel
     fig.suptitle(f"Inversión conjunta con la covarianza espacial del ruido: rumbo {p[3]:.0f}°, buzamiento {p[4]:.0f}°, longitud {p[5]:.1f} km, ancho {p[6]:.1f} km, deslizamiento {q.slip_m:.1f} m", fontsize=10)
     for e in ("png", "pdf"): fig.savefig(SALIDA / f"okada_covarianza_{esc}.{e}", dpi=300, bbox_inches="tight")
     plt.close(fig)

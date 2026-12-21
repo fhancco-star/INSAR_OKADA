@@ -175,8 +175,15 @@ for i, geo in enumerate(("Ascendente", "Descendente")):
 for a in ax[1]: a.set_xlabel("Longitud (°)")
 for a in ax[:, 0]: a.set_ylabel("Latitud (°)")
 from mpl_toolkits.axes_grid1.anchored_artists import AnchoredSizeBar
-ax[1, 0].add_artist(AnchoredSizeBar(ax[1, 0].transData, 10 / (111.32 * math.cos(math.radians(15.75))), "10 km", "lower left", pad=0.35,
-                                 borderpad=0.5, sep=3, size_vertical=0.004, frameon=True, fontproperties={"size": 8}))   # barra de escala
+from matplotlib.offsetbox import AnchoredOffsetbox, DrawingArea, TextArea, VPacker
+from matplotlib.patches import FancyArrow
+for a in ax.flat:   # flecha del norte y barra de escala en cada panel (ejes en longitud/latitud: el norte es hacia arriba)
+    da = DrawingArea(10, 14.4, 0, 0)
+    da.add_artist(FancyArrow(5, 0, 0, 14.4, width=1.2, head_width=6, head_length=6, length_includes_head=True, color="k"))
+    a.add_artist(AnchoredOffsetbox(loc="upper right", pad=0.3, borderpad=0.5, frameon=True, child=VPacker(
+        children=[TextArea("N", textprops=dict(fontsize=8, fontweight="bold")), da], align="center", pad=0, sep=1)))
+    a.add_artist(AnchoredSizeBar(a.transData, 10 / (111.32 * math.cos(math.radians(15.75))), "10 km", "lower left", pad=0.35,
+                                 borderpad=0.5, sep=3, size_vertical=0.004, frameon=True, fontproperties={"size": 8}))
 fig.colorbar(im, ax=ax, fraction=.035, pad=.02, extend="both", label="Desplazamiento LOS relativo a la zona estable, sin rampa (mm)")
 fig.savefig(SALIDA / "los_control_vs_cosismico.png", dpi=250, bbox_inches="tight"); fig.savefig(SALIDA / "los_control_vs_cosismico.pdf", dpi=250, bbox_inches="tight")
 print("listo")
