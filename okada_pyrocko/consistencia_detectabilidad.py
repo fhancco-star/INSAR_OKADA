@@ -2,7 +2,7 @@
 # # Prueba de consistencia y análisis de detectabilidad (Secciones 3.7, 4.5 y 4.6 del artículo)
 # 1. Consistencia: se ajusta la fuente con UNA sola geometría (mismos datos, límites y covarianza espacial que el ajuste conjunto
 #    de inversion_covarianza.py) y, sin volver a ajustarla, se proyecta a la otra (allí solo se ajusta una rampa). Escenarios: N115 fijo y rumbo libre.
-# 2. Detectabilidad: modelos directos de Mw 5.2 (IGP) y 5.4 (USGS) con el centroide a distintas profundidades, dimensiones de Wells y
+# 2. Detectabilidad: modelos directos de Mw 5.2 (escenario de menor magnitud) y 5.4 (USGS) con el centroide a distintas profundidades, dimensiones de Wells y
 #    Coppersmith (1994; todas las fallas: log L = -2.44 + 0.59 M, log W = -1.01 + 0.32 M) y deslizamiento uniforme que da el momento.
 #    Planos: los dos del USGS y el cartografiado N115 con el buzamiento del ajuste conjunto y rake -90. Se calcula el LOS máximo y el
 #    contraste local con las ventanas de prueba_nula.py (media del círculo menos mediana de la corona), que se compara con el contraste
