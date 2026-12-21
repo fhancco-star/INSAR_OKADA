@@ -46,7 +46,7 @@ pares_control/
                               ejecutar después de pares_control.py
 sismicidad/
   comcat_ver.py               Sismicidad durante los pares InSAR según el IGP, el USGS (ComCat) y el ISC (tensores GCMT), réplica
-                              de Mww 5.1, suma de momentos y distancias entre epicentros (Secciones 2.1, 2.4, 4.4 y 5.2);
+                              de Mww 5.1, suma de momentos y distancias entre epicentros (Secciones 2.1, 2.3, 4.4 y 5.2);
                               necesita conexión a internet
 datos_insar/                  (no incluido) productos InSAR de SNAP; ver abajo
 ```

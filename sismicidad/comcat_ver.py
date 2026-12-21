@@ -1,5 +1,5 @@
 # %% [markdown]
-# # Sismicidad durante los pares InSAR: IGP, USGS (ComCat) e ISC/GCMT (Secciones 2.1, 2.4, 4.4 y 5.2 del artículo)
+# # Sismicidad durante los pares InSAR: IGP, USGS (ComCat) e ISC/GCMT (Secciones 2.1, 2.3, 4.4 y 5.2 del artículo)
 # Comprueba, con tres fuentes públicas:
 # 1. USGS (servicio FDSN de ComCat): eventos a menos de 100 km del epicentro del IGP (Tabla 1 de su informe: -15.80, -71.75)
 #    entre el 20 de abril y el 20 de junio de 2023 (M >= 2), con su distancia y el par InSAR en que caen; detalle del evento
