@@ -182,37 +182,42 @@ def figura_consistencia(esc="N115", ventana=(-71.862, -71.629, -15.885, -15.695)
 
 
 def figura_detectabilidad(plano="USGS 98/50/-76", ri=2.5):
-    """Señal esperada frente a la profundidad del centroide: contraste local (ventana ri) y LOS máximo para Mw 5.2 y 5.4,
+    """Figura 10: señal esperada frente a la profundidad del centroide, contraste local (ventana ri) y LOS máximo para Mw 5.2 y 5.4,
     con el umbral del par de control y el contraste observado de cada geometría.
     Lee detectabilidad.csv, detectabilidad_umbral.csv y covarianza_inversion.csv."""
     import matplotlib; matplotlib.use("Agg"); import matplotlib.pyplot as plt
+    from matplotlib.lines import Line2D; from matplotlib.ticker import FixedLocator, NullFormatter
     D = pd.read_csv(SALIDA / "detectabilidad.csv", encoding="utf-8-sig"); U = pd.read_csv(SALIDA / "detectabilidad_umbral.csv", encoding="utf-8-sig")
     J = pd.read_csv(SALIDA / "covarianza_inversion.csv", encoding="utf-8-sig"); q = J[(J.caso == CASO) & (J.escenario == "N115")].iloc[0]
     zc = q.ztop + .5 * q.W * math.sin(math.radians(q.dip))            # centroide del ajuste conjunto (km)
     COL = {5.2: "#1f6fd1", 5.4: "#e8692a"}
-    REF = ((zc, f"centroide de\nla inversión\n({zc:.1f} km)", "left"), (11.0, "IGP\n(11 km)", "left"), (17.5, "centroide\ndel USGS\n(17.5 km)", "right"))
-    fig, axs = plt.subplots(1, 2, figsize=(11, 4.6), sharey=True)
-    for ax, (k, nom) in zip(axs, (("D", "Descendente"), ("A", "Ascendente"))):
-        for Mw in (5.2, 5.4):
-            g = D[D.Mw == Mw]; t = g.pivot_table(index="z_centroide", columns="plano", values=f"c{ri:g}_{k}").abs()
-            ax.fill_between(t.index, t.min(axis=1), t.max(axis=1), color=COL[Mw], alpha=.15, lw=0)
-            p = g[g.plano == plano].sort_values("z_centroide")
-            ax.plot(p.z_centroide, p[f"c{ri:g}_{k}"].abs(), color=COL[Mw], lw=2.2, label=f"$M_w$ {Mw}: contraste local")
-            ax.plot(p.z_centroide, p[f"max_{k}"], color=COL[Mw], lw=1.3, ls="--", label=f"$M_w$ {Mw}: LOS máximo")
-        u = U[(U.plano == plano) & (U.geometria == k) & (U.ri == ri)].iloc[0]
-        ax.axhline(u.umbral_control, color="0.25", lw=1.4, label="umbral del par de control")
-        ax.axhline(u.observado, color="0.25", lw=1.4, ls=":", label="contraste observado")
-        for z, txt, ha in REF:
-            ax.axvline(z, color="0.55", lw=1, ls="--"); ax.text(z + (.15 if ha == "left" else -.15), 85, txt, fontsize=7.5, color="0.35", va="top", ha=ha)
-        ax.set_yscale("log"); ax.set_ylim(.5, 100); ax.set_xlim(2, 18.5); ax.grid(which="both", ls=":", lw=.4, alpha=.6)
-        ax.set_title(f"{nom}: umbral {u.umbral_control:.1f} mm; contraste observado {u.observado:.1f} mm", fontsize=9.5); ax.set_xlabel("Profundidad del centroide (km)")
-    axs[0].set_ylabel("Valor absoluto (mm)")
-    h, l = axs[0].get_legend_handles_labels()
-    fig.suptitle(f"Señal esperada según la profundidad del centroide (plano {plano.replace('/-', '/−')}; ventana de {ri:g} km)", fontsize=10)
-    fig.tight_layout(rect=(0, .1, 1, 1))
-    fig.legend(h, l, loc="lower center", ncol=3, fontsize=8.5, frameon=False, bbox_to_anchor=(.5, 0))
-    for e in ("png", "pdf"): fig.savefig(SALIDA / f"detectabilidad_profundidad.{e}", dpi=300, bbox_inches="tight")
-    plt.close(fig)
+    REF = ((zc, f"Centroide de\nla inversión\n({zc:.1f} km)", "left"), (11.0, "Foco\ndel IGP\n(11 km)", "left"), (17.5, "Centroide\ndel USGS\n(17.5 km)", "right"))
+    with plt.rc_context({"font.size": 7.5, "axes.linewidth": .6, "xtick.major.width": .5, "ytick.major.width": .5, "xtick.major.size": 2.5, "ytick.major.size": 2.5}):
+        W, H, izq, der, dx, inf, sup = 6.3, 3.3, .48, .05, .12, .80, .25; aw = (W - izq - der - dx) / 2; ah = H - inf - sup; fig = plt.figure(figsize=(W, H))
+        for i, (k, nom) in enumerate((("D", "descendente"), ("A", "ascendente"))):
+            ax = fig.add_axes([(izq + i * (aw + dx)) / W, inf / H, aw / W, ah / H])
+            for Mw in (5.2, 5.4):
+                g = D[D.Mw == Mw]; t = g.pivot_table(index="z_centroide", columns="plano", values=f"c{ri:g}_{k}").abs()
+                ax.fill_between(t.index, t.min(axis=1), t.max(axis=1), color=COL[Mw], alpha=.18, lw=0)
+                p = g[g.plano == plano].sort_values("z_centroide")
+                ax.plot(p.z_centroide, p[f"c{ri:g}_{k}"].abs(), color=COL[Mw], lw=1.8); ax.plot(p.z_centroide, p[f"max_{k}"], color=COL[Mw], lw=1.1, ls=(0, (4, 2)))
+            u = U[(U.plano == plano) & (U.geometria == k) & (U.ri == ri)].iloc[0]; arriba = u.umbral_control > u.observado
+            for v, ls, txt, enc in ((u.umbral_control, "-", "Umbral", True), (u.observado, (0, (1, 1.4)), "Observado", not arriba)):
+                ax.axhline(v, color="0.2", lw=1.1, ls=ls)                   # rótulo directo donde no hay curvas: a la derecha encima de la línea, o a la izquierda debajo
+                ax.annotate(f"{txt} {v:.1f} mm", (17.2 if enc else 2.15, v), xytext=(0, 2 if enc else -2.5), textcoords="offset points", ha="right" if enc else "left", va="bottom" if enc else "top", fontsize=6.1, color="0.1", zorder=6)
+            for z, txt, ha in REF:
+                ax.axvline(z, color="0.55", lw=.8, ls=(0, (4, 2)), zorder=1); ax.text(z + (.2 if ha == "left" else -.2), 88, txt, fontsize=6.5, color="0.3", va="top", ha=ha, linespacing=1.15)
+            ax.set_yscale("log"); ax.set_ylim(.5, 100); ax.set_xlim(2, 18.5); ax.grid(ls=":", lw=.4, alpha=.7)
+            ax.yaxis.set_major_locator(FixedLocator([.5, 1, 2, 5, 10, 20, 50, 100])); ax.yaxis.set_major_formatter("{x:g}"); ax.yaxis.set_minor_formatter(NullFormatter()); ax.yaxis.set_minor_locator(FixedLocator([]))
+            ax.set_xticks(range(2, 19, 2)); ax.tick_params(labelsize=7, pad=2, labelleft=i == 0); ax.set_xlabel("Profundidad del centroide (km)", labelpad=2)
+            ax.set_title(f"({'ab'[i]}) Geometría {nom}", fontsize=8.6, fontweight="bold", loc="left", pad=5)
+            if i == 0: ax.set_ylabel("Valor absoluto (mm)", labelpad=1)
+        L = lambda c, lw, ls, t: Line2D([], [], color=c, lw=lw, ls=ls, label=t); g_ = (0, (4, 2))
+        fig.legend(handles=[L(COL[5.2], 1.8, "-", "$M_w$ 5.2: contraste local"), L(COL[5.2], 1.1, g_, "$M_w$ 5.2: LOS máximo"), L(COL[5.4], 1.8, "-", "$M_w$ 5.4: contraste local"), L(COL[5.4], 1.1, g_, "$M_w$ 5.4: LOS máximo"),
+                            L("0.2", 1.1, "-", "Umbral del par de control"), L("0.2", 1.1, (0, (1, 1.4)), "Contraste observado")],
+                   loc="lower center", ncol=3, fontsize=7.2, frameon=False, bbox_to_anchor=(.53, -.005), handlelength=2.6, columnspacing=1.8)
+        for x in ("png", "pdf"): fig.savefig(SALIDA / f"detectabilidad_profundidad.{x}", dpi=350)
+        plt.close(fig)
 
 
 if __name__ == "__main__":
