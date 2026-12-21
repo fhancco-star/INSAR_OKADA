@@ -128,8 +128,8 @@ def norte_y_escala(ax, km, lat, loc_norte="upper right", loc_escala="lower right
     from matplotlib.patches import Rectangle
     flecha_norte(ax, tam + .5, loc_norte)
     ax.apply_aspect(); x0, x1 = ax.get_xlim(); y0, y1 = ax.get_ylim(); caja_ax = ax.get_window_extent(); pt = (y1 - y0) / (caja_ax.height * 72 / ax.figure.dpi)   # grados por punto
-    lx = km / 2 / (111.32 * math.cos(math.radians(lat))); xe = x0 + .05 * (x1 - x0) if "left" in loc_escala else x1 - .075 * (x1 - x0) - 2 * lx
-    ye, alto = y0 + .035 * (y1 - y0), .62 * tam * pt
+    lx = km / 2 / (111.32 * math.cos(math.radians(lat))); xe = x0 + 9.3 * (x1 - x0) / (caja_ax.width * 72 / ax.figure.dpi) if "left" in loc_escala else x1 - .075 * (x1 - x0) - 2 * lx
+    ye, alto = y0 + 3.2 * pt, .62 * tam * pt   # 9.3 y 3.2 puntos (3.3 y 1.1 mm) a los bordes, como en la Figura 4
     for i, c in enumerate("kw"): ax.add_patch(Rectangle((xe + i * lx, ye), lx, alto, fc=c, ec="k", lw=.1 * tam, zorder=8))
     for i, t in enumerate(("0", f"{km / 2:g}", f"{km:g} km")):
         ax.text(xe + i * lx, ye + alto + .32 * tam * pt, t, ha="center", va="bottom", fontsize=tam, zorder=8, bbox=dict(boxstyle="round,pad=0.05", fc="white", ec="none", alpha=.7))

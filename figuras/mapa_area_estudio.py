@@ -276,13 +276,13 @@ except ImportError:
     print("obspy no está instalado: se omite el mecanismo focal (pip install obspy).")
 
 # --- escala gráfica (20 km, dos divisiones de 10 km) y norte ---
-MARGEN_ESCALA = 1.3   # km entre la barra y los bordes izquierdo e inferior del mapa (queda bajo la escena ascendente)
-y0 = EXTENT[2]+MARGEN_ESCALA/KM_LAT; x0 = EXTENT[0]+MARGEN_ESCALA/km_lon(y0)
+MARGEN_ESCALA = (5.1, 1.75)   # km de la barra a los bordes izquierdo e inferior: 3.3 y 1.1 mm impresos, como en la Figura 4
+y0 = EXTENT[2]+MARGEN_ESCALA[1]/KM_LAT; x0 = EXTENT[0]+MARGEN_ESCALA[0]/km_lon(y0)
 dx10 = 10/km_lon(y0); dy = 0.012
 for k, c in enumerate(("k", "w")):
     ax.add_patch(Rectangle((x0+k*dx10, y0), dx10, dy, fc=c, ec="k", lw=0.8, zorder=8))
 for k, t in enumerate(("0", "10", "20 km")):
-    ax.text(x0+k*dx10, y0+dy+0.01, t, ha="center", fontsize=7.5, zorder=8,
+    ax.text(x0+k*dx10, y0+dy+0.007, t, ha="center", fontsize=7.5, zorder=8,
             bbox=dict(boxstyle="round,pad=0.05", fc="white", ec="none", alpha=0.7))
 def flecha_norte(ax, tam, loc="upper right", ancla=None):
     """Símbolo del norte, el mismo en todos los mapas del artículo: «N» y flecha negras con contorno blanco, sin caja.

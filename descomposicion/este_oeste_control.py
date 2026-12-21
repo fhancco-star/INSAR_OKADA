@@ -122,7 +122,7 @@ for a, p, t in zip(ax, (con, sin, mod), ("(a) Con sismo", "(b) Sin sismo (contro
               linestyles=[(0, (3, 1.5))], linewidths=1.5, zorder=5)
     X, Y = np.meshgrid(np.arange(-12.4, 13, 3.1), np.arange(-11, 14, 3.1)); ok = np.isfinite(p["uE"])
     V = griddata((p["E"][ok], p["N"][ok]), p["uE"][ok], (X, Y), method="linear"); V[np.abs(V) < 1] = np.nan
-    if a is ax[0]: V[(Y < -10) & (X < -2)] = np.nan          # sin flechas debajo de la barra de escala
+    if a is ax[0]: V[(Y < -10) & (X < 1)] = np.nan          # sin flechas debajo de la barra de escala
     V[(Y > 10) & (X > 10)] = np.nan                          # ni debajo del símbolo del norte
     fl = dict(angles="xy", scale_units="xy", scale=600, width=.008, headwidth=3.4, headlength=4, headaxislength=3.6, minlength=.1, color="0.1", pivot="mid")
     a.quiver(LON0 + X / KX, LAT0 + Y / KY, V, 0 * V, zorder=6, **fl)
@@ -135,9 +135,9 @@ for a, p, t in zip(ax, (con, sin, mod), ("(a) Con sismo", "(b) Sin sismo (contro
 ax[0].set_ylabel("Latitud (°)", labelpad=1)
 for a in ax: flecha_norte(a, 6)
 caja = lambda a, x, w: a.add_patch(plt.Rectangle((x, -15.9175), w, .0225, fc="w", ec="0.5", lw=.4, zorder=9))
-for i, (c, t) in enumerate((("k", "0"), ("w", "5"), (None, "10 km"))):     # barra de escala de dos tramos, como la de la Figura 5
-    if c: ax[0].add_patch(plt.Rectangle((-71.872 + i * 5 / KX, -15.9125), 5 / KX, .0055, fc=c, ec="k", lw=.6, zorder=9))
-    ax[0].text(-71.872 + i * 5 / KX, -15.904, t, ha="center", va="bottom", fontsize=6, zorder=10, bbox=dict(boxstyle="round,pad=.05", fc="w", ec="none", alpha=.7))
+for i, (c, t) in enumerate((("k", "0"), ("w", "5"), (None, "10 km"))):     # barra de escala de dos tramos, como la de la Figura 5; a 3.3 y 1.1 mm de los bordes, como en la Figura 4
+    if c: ax[0].add_patch(plt.Rectangle((-71.865 + i * 5 / KX, -15.9133), 5 / KX, .0055, fc=c, ec="k", lw=.6, zorder=9))
+    ax[0].text(-71.865 + i * 5 / KX, -15.9048, t, ha="center", va="bottom", fontsize=6, zorder=10, bbox=dict(boxstyle="round,pad=.05", fc="w", ec="none", alpha=.7))
 caja(ax[2], -71.880, .062); ax[2].quiver([-71.849], [-15.9125], [10], [0], zorder=10, **fl)
 ax[2].text(-71.849, -15.9095, "10 mm", ha="center", va="bottom", fontsize=6, zorder=10)
 cb = fig.colorbar(im, ax=ax, fraction=.03, pad=.012, shrink=.86); cb.set_label("Este-Oeste (mm), positivo hacia el este", labelpad=2); cb.ax.tick_params(labelsize=6.5, length=2.5, pad=2)

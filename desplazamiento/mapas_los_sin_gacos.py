@@ -348,8 +348,8 @@ def dibujar_caracteristicas(ax, leyenda=True):
     ax.plot(*CENTROIDE_USGS, marker="D", ms=5.5, mfc="deepskyblue", mec="k", ls="", zorder=8)
 
     # escala gráfica de 20 km (0, 10, 20 km) y flecha del norte
-    MARGEN_INF = 0.02                  # fracción de la altura: base común de la escala y del mapa de Perú
-    x0, y0 = EXTENT[0] + 0.07, EXTENT[2] + MARGEN_INF * (EXTENT[3] - EXTENT[2])
+    MARGEN_IZQ, MARGEN_INF = 0.045, 0.015   # fracciones del mapa: ~3.3 y ~1.1 mm impresos, como en la Figura 4 (la base es común con el mapa de Perú)
+    x0, y0 = EXTENT[0] + MARGEN_IZQ * (EXTENT[1] - EXTENT[0]), EXTENT[2] + MARGEN_INF * (EXTENT[3] - EXTENT[2])
     dx10 = 10 / km_lon(y0); dy = 0.01
     for k, c in enumerate(("k", "w")):
         ax.add_patch(Rectangle((x0 + k * dx10, y0), dx10, dy, fc=c, ec="k", lw=0.8, zorder=8))
