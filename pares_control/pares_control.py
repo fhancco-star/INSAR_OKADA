@@ -22,7 +22,7 @@ import numpy as np
 import pandas as pd
 import rasterio
 from rasterio.warp import reproject, Resampling
-from scipy.ndimage import gaussian_filter
+from scipy.ndimage import gaussian_filter, binary_erosion, binary_fill_holes, label, uniform_filter
 from scipy.interpolate import griddata
 
 try:
@@ -156,7 +156,15 @@ for i, geo in enumerate(("Ascendente", "Descendente")):
         p = PLANO[geo, tipo]
         x = (np.linspace(bb.left, bb.right, v.shape[1]) - EPI[0]) * 111.32 * math.cos(math.radians(EPI[1]))
         y = (np.linspace(bb.top, bb.bottom, v.shape[0])[:, None] - EPI[1]) * 110.54
+        # solo para el dibujo (no cambia ningún estadístico): quita los rellenos constantes de SNAP fuera de la franja
+        # (desviación local < 0.01 mm; coherencia <= 0.07), recorta el borde exterior (7 px diezmados ~ 21 px originales)
+        # y deja la mayor región conexa
+        f = np.isfinite(v); v0 = np.where(f, v, 0.0)
+        f &= ~(uniform_filter(v0 ** 2, 3) - uniform_filter(v0, 3) ** 2 < 1e-10)
+        m = binary_erosion(binary_fill_holes(f), iterations=7) & f; etq, n_etq = label(m)
+        if n_etq > 1: m = etq == (np.argmax(np.bincount(etq.ravel())[1:]) + 1)
         v = v * 1000 - (p[0] * x + p[1] * y + p[2])
+        v = np.where(m, v, np.nan)
         im = a.imshow(v, extent=(bb.left, bb.right, bb.bottom, bb.top), cmap="RdBu", vmin=-25, vmax=25, interpolation="nearest")
         for q in traza: a.plot(q[:, 0], q[:, 1], color="k", lw=1.5)
         a.plot(*EPI, marker="*", ms=14, mfc="gold", mec="k", ls="")
@@ -166,6 +174,9 @@ for i, geo in enumerate(("Ascendente", "Descendente")):
         a.grid(True, ls=":", lw=.5, alpha=.6); a.set_xticks([-72, -71.9, -71.8, -71.7, -71.6, -71.5])
 for a in ax[1]: a.set_xlabel("Longitud (°)")
 for a in ax[:, 0]: a.set_ylabel("Latitud (°)")
+from mpl_toolkits.axes_grid1.anchored_artists import AnchoredSizeBar
+ax[1, 0].add_artist(AnchoredSizeBar(ax[1, 0].transData, 10 / (111.32 * math.cos(math.radians(15.75))), "10 km", "lower left", pad=0.35,
+                                 borderpad=0.5, sep=3, size_vertical=0.004, frameon=True, fontproperties={"size": 8}))   # barra de escala
 fig.colorbar(im, ax=ax, fraction=.035, pad=.02, extend="both", label="Desplazamiento LOS relativo a la zona estable, sin rampa (mm)")
 fig.savefig(SALIDA / "los_control_vs_cosismico.png", dpi=250, bbox_inches="tight"); fig.savefig(SALIDA / "los_control_vs_cosismico.pdf", dpi=250, bbox_inches="tight")
 print("listo")

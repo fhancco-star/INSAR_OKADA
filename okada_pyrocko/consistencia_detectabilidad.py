@@ -146,6 +146,9 @@ def figura_consistencia(esc="N115", ventana=VENTANA_FIG):
                 ax.text(.03, .03, f"Fuente del {usado}:\n$M_w$ {q.Mw:.2f}, buzamiento {p[4]:.0f}°\ncentroide a {zc:.1f} km", transform=ax.transAxes,
                         fontsize=7.5, va="bottom", bbox=dict(boxstyle="round,pad=0.3", fc="white", ec="0.5", alpha=.9))
         fig.colorbar(sc, ax=axs[i, :], fraction=.015, pad=.01, label="LOS (mm)")
+    from mpl_toolkits.axes_grid1.anchored_artists import AnchoredSizeBar
+    axs[1, 0].add_artist(AnchoredSizeBar(axs[1, 0].transData, 5 / (111.32 * math.cos(math.radians(lat0))), "5 km", "lower left", pad=0.35,
+                                     borderpad=0.5, sep=3, size_vertical=0.002, frameon=True, fontproperties={"size": 8}))   # barra de escala
     fig.suptitle(f"Prueba de consistencia (rumbo {p[3]:.0f}°): cada fuente se ajustó con una sola geometría y se proyecta, sin reajustar, a la otra", fontsize=10)
     for e in ("png", "pdf"): fig.savefig(SALIDA / f"consistencia_{esc}.{e}", dpi=300, bbox_inches="tight")
     plt.close(fig)

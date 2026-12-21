@@ -21,7 +21,8 @@
 # - volcanes Hualca Hualca, Sabancaya y Ampato (al sur del valle),
 # - epicentros del IGP y del USGS,
 # - traza de la falla Colihuire–Huatajcucho (AR-43-d) y de las demás fallas del Mapa Neotectónico de INGEMMET a menos de 7.5 km del epicentro IGP,
-# - mecanismo focal del USGS, contornos de las escenas Sentinel-1, escala y norte.
+# - mecanismo focal del USGS, contornos de las escenas Sentinel-1, escala, norte y barra de color de la elevación.
+# Coordenadas geográficas WGS84 (EPSG:4326).
 #
 # **Antes de usarlo:** las coordenadas de poblados, volcanes y del epicentro USGS son aproximadas.
 # Verifíquelas (ComCat del USGS, INGEMMET, Google Earth) y edite la celda de datos.
@@ -98,13 +99,18 @@ USGS_MECANISMO = USGS_PLANOS[0]
 # Falla Colihuire-Huatajcucho (AR-43-d). Traza: ver TRAZA_PATH. Solo se usan estos valores si TRAZA_PATH = None (traza esquemática).
 FALLA_RUMBO = 165.0
 FALLA_LONG_KM = 27.0
-FALLA_BUZA_AZ = 200.0   # dirección de buzamiento (bloque caído) hacia el SSO; deducida de los símbolos del mapa, verificar con Benavente et al. (2017)
 FALLA_CENTRO = EPI_IGP          # la traza esquemática se centra aquí hasta cargar la digitalizada
+# No se dibujan marcas de bloque hundido: el mapa de INGEMMET da como normal solo el tramo occidental de la AR-43-d
+# (el oriental, el más cercano al epicentro, es sinestral) y la dirección de buzamiento no está verificada.
+
+# Relieve: paleta de elevación sin los azules de "terrain" (que parecen agua) y barra de color con la elevación.
+RELIEVE_TRAMO = (0.25, 1.0)     # tramo de plt.cm.terrain que se usa (verdes, amarillos, marrones y blanco)
 
 # %%
 import numpy as np
 import matplotlib.pyplot as plt
-from matplotlib.colors import LightSource
+from matplotlib.colors import LightSource, LinearSegmentedColormap, Normalize
+from matplotlib.cm import ScalarMappable
 from matplotlib.lines import Line2D
 from matplotlib.patches import Polygon, Rectangle
 
@@ -173,7 +179,7 @@ def cargar_dem():
 
 
 # %%
-fig, ax = plt.subplots(figsize=(8, 7.2))
+fig, ax = plt.subplots(figsize=(9.2, 7.2))   # más ancho que antes para la barra de color de la elevación
 lat_medio = 0.5*(EXTENT[2]+EXTENT[3])
 
 # --- fondo ---
@@ -183,9 +189,13 @@ if dem is not None:
     dx = (r-l)/z.shape[1]*km_lon(lat_medio)*1000
     dy = (t-b)/z.shape[0]*KM_LAT*1000
     ls = LightSource(azdeg=315, altdeg=40)
-    rgb = ls.shade(z, cmap=plt.cm.terrain, blend_mode="overlay", vert_exag=2, dx=dx, dy=dy)
+    cmap_relieve = LinearSegmentedColormap.from_list("relieve", plt.cm.terrain(np.linspace(*RELIEVE_TRAMO, 256)))
+    zmin, zmax = float(np.min(z[~vacio])), float(np.max(z[~vacio]))
+    rgb = ls.shade(z, cmap=cmap_relieve, blend_mode="overlay", vert_exag=2, dx=dx, dy=dy, vmin=zmin, vmax=zmax)
     rgb[vacio, :3] = (0.93, 0.94, 0.93)
     ax.imshow(rgb, extent=(l, r, b, t), origin="upper", zorder=0)
+    cb = fig.colorbar(ScalarMappable(norm=Normalize(zmin, zmax), cmap=cmap_relieve), ax=ax, fraction=0.035, pad=0.02)
+    cb.set_label("Elevación (m s. n. m.)")
 else:
     ax.set_facecolor("#eef1ee")
 
@@ -198,15 +208,6 @@ for nombre, vert in ESCENAS.items():
 # --- falla ---
 for traza in cargar_traza():
     ax.plot(traza[:, 0], traza[:, 1], color="firebrick", lw=2.2, zorder=4)
-    # marcas del bloque colgante (lado de buzamiento)
-    largo = np.sum(np.hypot(np.diff(traza[:, 0])*km_lon(lat_medio), np.diff(traza[:, 1])*KM_LAT))
-    n = max(2, int(largo/2.5))
-    for f in np.linspace(0.08, 0.92, n):
-        idx = f*(len(traza)-1)
-        i0 = int(np.floor(idx)); i1 = min(i0+1, len(traza)-1)
-        p = traza[i0] + (idx-i0)*(traza[i1]-traza[i0])
-        q = desplazar(p[0], p[1], FALLA_BUZA_AZ, 1.3)
-        ax.plot([p[0], q[0]], [p[1], q[1]], color="firebrick", lw=1.2, zorder=4)
 
 # --- etiqueta AR-43-d (tramo oriental, el más cercano al epicentro) ---
 _t = cargar_traza()[-1]

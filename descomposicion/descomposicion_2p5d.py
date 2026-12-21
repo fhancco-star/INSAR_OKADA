@@ -36,6 +36,7 @@ import matplotlib.patheffects as pe
 from matplotlib.lines import Line2D
 from matplotlib.patches import Rectangle
 from matplotlib.colors import LightSource
+from scipy.ndimage import binary_erosion
 
 import os
 try:
@@ -89,6 +90,7 @@ MALLA_REF = "D"                  # la malla común es la de este producto (la as
 EXTENT = (-72.47, -71.07, -16.11, -15.02)
 PERCENTIL_COLOR = (2, 98)        # el límite de color es simétrico: max(|P2|, |P98|)
 CMAP = "RdBu"                    # divergente centrado en 0 (azul = positivo, rojo = negativo)
+BORDE_PX = 20                    # píxeles que se recortan en el borde de la franja (solo en el dibujo); la banda espuria del borde sur mide ~15
 ALPHA_LOS = 0.70
 
 EPI_IGP = (-71.75, -15.80)
@@ -276,7 +278,10 @@ def cargar_dem():
     lat_m = 0.5 * (EXTENT[2] + EXTENT[3])
     dx = (r - l) / z.shape[1] * km_lon(lat_m) * 1000
     dy = (tp - b) / z.shape[0] * KM_LAT * 1000
-    rgb = LightSource(azdeg=315, altdeg=40).shade(z, cmap=plt.cm.terrain, blend_mode="overlay", vert_exag=2, dx=dx, dy=dy)
+    # relieve sombreado en gris: fuera de la cobertura del interferograma no debe confundirse con los datos
+    hs = LightSource(azdeg=315, altdeg=40).hillshade(z, vert_exag=2, dx=dx, dy=dy)
+    g = 0.45 + 0.5 * hs
+    rgb = np.dstack([g, g, g, np.ones_like(g)])
     rgb[vacio, :3] = (0.93, 0.94, 0.93)
     return rgb, (l, r, b, tp)
 
@@ -422,6 +427,7 @@ def mapa(nombre, sufijo=""):
     u = c["u"]
     lim = float(max(abs(np.nanpercentile(u, PERCENTIL_COLOR[0])), abs(np.nanpercentile(u, PERCENTIL_COLOR[1]))))
     b = ref_perfil["bounds"]
+    u = np.where(binary_erosion(np.isfinite(u), iterations=BORDE_PX), u, np.nan)   # solo para el dibujo (la escala ya está fijada)
     fig, ax = plt.subplots(figsize=(7.4, 6.4))
     if DEM_RGB is not None:
         ax.imshow(DEM_RGB[0], extent=DEM_RGB[1], origin="upper", zorder=0)

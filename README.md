@@ -36,8 +36,9 @@ pares_control/
   tabla_lobulo.py             LOS dentro y fuera del lóbulo epicentral (Tabla 7 del artículo); ejecutar después de pares_control.py
   rangos_lobulos.py           Rangos de los lóbulos citados en las Secciones 4.1 y 4.3 (LOS y 2.5D); ejecutar después de pares_control.py
 sismicidad/
-  comcat_ver.py               Eventos del catálogo ComCat del USGS durante los pares InSAR, réplica de Mww 5.1 y distancias
-                              entre epicentros (Secciones 2.1, 2.4, 5.4 y 5.5); necesita conexión a internet
+  comcat_ver.py               Sismicidad durante los pares InSAR según el IGP, el USGS (ComCat) y el ISC (tensores GCMT), réplica
+                              de Mww 5.1, suma de momentos y distancias entre epicentros (Secciones 2.1, 2.4, 5.4 y 5.5);
+                              necesita conexión a internet
 datos_insar/                  (no incluido) productos InSAR de SNAP; ver abajo
 ```
 
@@ -55,7 +56,11 @@ El script usa rutas relativas a su propia carpeta. También se puede abrir como 
 (formato `py:percent`, con marcadores `# %%`) en VS Code o con `jupytext`.
 
 Si no encuentra el DEM, avisa y dibuja el mapa con fondo liso. Las figuras se guardan en
-`figuras/salida/`.
+`figuras/salida/`. Con el DEM, el relieve se colorea según la elevación y se añade su barra de color.
+
+Todos los mapas usan coordenadas geográficas WGS84 (EPSG:4326). En los mapas de desplazamiento
+(Figuras 3 a 5), fuera de la cobertura de los interferogramas solo se dibuja el relieve en gris y se omite,
+solo en el dibujo, el borde de la franja con valores espurios de SNAP; los estadísticos no cambian.
 
 ## Scripts de resultados (InSAR, descomposición y Okada)
 
@@ -75,7 +80,7 @@ fragmentos `.tex`) en una subcarpeta `salida/` junto al script. Leen los GeoJSON
 | `pares_control/covarianza_ruido.py` | `numpy pandas scipy matplotlib` (lee el mismo `bloques_control.npz`) |
 | `pares_control/tabla_lobulo.py` | `numpy pandas` (lee el mismo `bloques_control.npz`) |
 | `pares_control/rangos_lobulos.py` | `numpy pandas scipy rasterio` (lee el mismo `bloques_control.npz` y los productos InSAR cosísmicos; escribe `salida/rangos_lobulos.txt`) |
-| `sismicidad/comcat_ver.py` | ninguno (solo la biblioteca estándar); consulta el servicio FDSN del USGS y escribe `salida/comcat_eventos.csv` y `salida/comcat_resumen.txt`. El catálogo puede cambiar si el USGS revisa los eventos (consulta del artículo: 20 dic 2026) |
+| `sismicidad/comcat_ver.py` | ninguno (solo la biblioteca estándar); consulta el catálogo público del IGP y los servicios FDSN del USGS y del ISC, y escribe en `salida/` `comcat_eventos.csv`, `igp_eventos.csv`, `isc_tensores.csv` y `sismicidad_resumen.txt`. Los catálogos pueden cambiar si las agencias revisan los eventos (consulta del artículo: 20 dic 2026) |
 
 Necesitan los productos InSAR (ver abajo). Si faltan, el script lo avisa y se detiene; si falta solo el DEM, dibuja
 los mapas sin relieve sombreado. Ejemplo (PowerShell), con los productos en `D:\`:
@@ -127,7 +132,8 @@ se publican; para reproducir los resultados hay que procesar esos pares con los 
 ## Fuentes de los datos
 
 - Mapa Neotectónico de la Región Arequipa, INGEMMET (2015).
-- Informe técnico N.º 011-2023, Instituto Geofísico del Perú.
+- Informe técnico N.º 011-2023 y catálogo público de sismos reportados, Instituto Geofísico del Perú.
+- Boletín en línea del International Seismological Centre (https://doi.org/10.31905/D808B830), con los tensores del proyecto Global CMT.
 - Mecanismo focal y evento us7000k5zj, USGS; réplica us7000k603 y catálogo ComCat (servicio FDSN de eventos), USGS.
 - Relieve: Copernicus GLO-30 DEM (ESA).
 - Límites de países: Natural Earth (dominio público).

@@ -23,6 +23,7 @@ from rasterio.warp import reproject, Resampling
 import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
 from matplotlib.patches import Rectangle
+from scipy.ndimage import binary_erosion
 
 import os
 try:
@@ -75,7 +76,8 @@ NODATA_EXTRA = [0.0]          # SNAP escribe 0.0 fuera de la escena
 
 EXTENT = (-72.47, -71.07, -16.11, -15.02)   # mapa común a ambas geometrías (lon_min, lon_max, lat_min, lat_max)
 PERCENTIL_COLOR = (2, 98)     # la escala de color recorta en estos percentiles (cada mapa la suya)
-CMAP = "turbo"
+CMAP = "viridis"             # perceptualmente uniforme y legible con daltonismo (antes "turbo")
+BORDE_PX = 10                 # píxeles que se recortan en el borde de la franja (solo en el dibujo): quita el borde espurio de SNAP
 
 # Zona estable (la misma de la Sección 3.3 del artículo) y zona epicentral para las estadísticas
 EPI_IGP = (-71.75, -15.80)                    # Tavera (2023), Tabla 1
@@ -235,7 +237,10 @@ def cargar_dem():
     lat_m = 0.5 * (EXTENT[2] + EXTENT[3])
     dx = (r - l) / z.shape[1] * km_lon(lat_m) * 1000
     dy = (tp - b) / z.shape[0] * KM_LAT * 1000
-    rgb = LightSource(azdeg=315, altdeg=40).shade(z, cmap=plt.cm.terrain, blend_mode="overlay", vert_exag=2, dx=dx, dy=dy)
+    # relieve sombreado en gris: fuera de la cobertura del interferograma no debe confundirse con los datos
+    hs = LightSource(azdeg=315, altdeg=40).hillshade(z, vert_exag=2, dx=dx, dy=dy)
+    g = 0.45 + 0.5 * hs
+    rgb = np.dstack([g, g, g, np.ones_like(g)])
     rgb[vacio, :3] = (0.93, 0.94, 0.93)
     return rgb, (l, r, b, tp)
 
@@ -319,6 +324,7 @@ def mapa(nombre, relativo=False, sufijo=""):
     a = d["los"] - (d["ref_est"] if relativo else 0.0)
     b = d["ref"]["bounds"]
     lo, hi = np.nanpercentile(a, PERCENTIL_COLOR)
+    a = np.where(binary_erosion(np.isfinite(a), iterations=BORDE_PX), a, np.nan)   # solo para el dibujo
     fig, ax = plt.subplots(figsize=(7.4, 6.4))
     if DEM_RGB is not None:
         ax.imshow(DEM_RGB[0], extent=DEM_RGB[1], origin="upper", zorder=0)   # relieve sombreado Copernicus GLO-30
