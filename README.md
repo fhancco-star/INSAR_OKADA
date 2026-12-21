@@ -34,12 +34,12 @@ okada_pyrocko/
   consistencia_detectabilidad.py  Ajuste con una sola geometría y modelos directos por profundidad (Secciones 3.7, 4.5 y 4.6);
                               ejecutar después de la anterior y de pares_control/prueba_nula.py
 correccion_troposferica/
-  tabla_gacos.py              Efecto de GACOS en una zona estable (Tabla 6 del articulo)
+  tabla_gacos.py              Efecto de GACOS en una zona estable (Tabla 7 del artículo)
 pares_control/
   pares_control.py            Pares sin sismo frente a pares cosísmicos: estadísticas, bloques y figura (Figura 4 del artículo)
   prueba_nula.py              Contraste local en el par de control y en el cosísmico; ejecutar después del anterior
   covarianza_ruido.py         Semivariograma y covarianza exponencial del ruido en la zona estable; ejecutar después de pares_control.py
-  tabla_lobulo.py             LOS dentro y fuera del lóbulo epicentral (Tabla 7 del artículo); ejecutar después de pares_control.py
+  tabla_lobulo.py             LOS dentro y fuera del lóbulo epicentral (Tabla 6 del artículo); ejecutar después de pares_control.py
   rangos_lobulos.py           Rangos de los lóbulos citados en las Secciones 4.1 y 4.3 (LOS y 2.5D); ejecutar después de pares_control.py
 sismicidad/
   comcat_ver.py               Sismicidad durante los pares InSAR según el IGP, el USGS (ComCat) y el ISC (tensores GCMT), réplica

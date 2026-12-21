@@ -3,7 +3,7 @@
 # LOS: bloques de 16x16 px (~450 m) de `salida/bloques_control.npz` (escrito por pares_control.py); `los` es relativo a la mediana de la
 # zona estable y el valor "crudo" (el de los mapas de la Figura 3) es `los` + `med_est` de `control_estadisticas.csv`.
 # 2.5D: misma descomposición que descomposicion/descomposicion_2p5d.py (malla desc., asc. remuestreada) y luego bloques de 16x16 px.
-# Suavizado: gaussiana de 2 bloques (como pares_control.py y la Tabla 7). Ventana: la de las figuras acercadas (lon -72.0/-71.5, lat -16.0/-15.5).
+# Suavizado: gaussiana de 2 bloques (como pares_control.py y la Tabla 6). Ventana: la de las figuras acercadas (lon -72.0/-71.5, lat -16.0/-15.5).
 # Ejecutar tras pares_control.py. Necesita además los productos InSAR cosísmicos (ver README). Salida: `salida/rangos_lobulos.txt`.
 
 # %%

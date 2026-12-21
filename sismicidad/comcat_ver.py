@@ -3,7 +3,7 @@
 # Comprueba, con tres fuentes públicas:
 # 1. USGS (servicio FDSN de ComCat): eventos a menos de 100 km del epicentro del IGP (Tabla 1 de su informe: -15.80, -71.75)
 #    entre el 20 de abril y el 20 de junio de 2023 (M >= 2), con su distancia y el par InSAR en que caen; detalle del evento
-#    principal (us7000k5zj) y de la réplica de Mww 5.1 (us7000k603); distancias entre epicentros de la Sección 5.5.
+#    principal (us7000k5zj) y de la réplica de Mww 5.1 (us7000k603); distancias entre epicentros de la Sección 2.1.
 # 2. IGP (catálogo público de sismos reportados, servicio de ultimosismo.igp.gob.pe): los mismos criterios. El catálogo da la
 #    hora local (UTC-5); se convierte a UTC.
 # 3. ISC (boletín en línea, servicio FDSN): tensores de momento de la secuencia (GCMT, NEIC, GFZ) y suma de momentos por agencia.
@@ -110,7 +110,7 @@ if __name__ == "__main__":
         lin.append(f"Réplica / principal: {m0['us7000k603'] / m0['us7000k5zj']:.0%}; suma de los dos tensores del USGS: {s:.3g} N m (Mw {mw(s):.2f}); "
                    f"momento ajustado {M0_AJUSTE:.3g} N m = {M0_AJUSTE / s:.0%} de la suma")
 
-    # %% USGS: distancias de la Sección 5.5
+    # %% USGS: distancias de la Sección 2.1
     e = consulta(eventid="us7000k5zj"); lon, lat, _ = e["geometry"]["coordinates"]
     q = [m["properties"] for m in e["properties"]["products"]["moment-tensor"] if m.get("source") == "us"][0]
     cen = (float(q["derived-latitude"]), float(q["derived-longitude"]))

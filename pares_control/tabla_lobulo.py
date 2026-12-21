@@ -1,5 +1,5 @@
 # %% [markdown]
-# # Tabla 7 del artículo: LOS dentro y fuera del lóbulo epicentral (pares cosísmicos, sin GACOS)
+# # Tabla 6 del artículo: LOS dentro y fuera del lóbulo epicentral (pares cosísmicos, sin GACOS)
 # Datos: bloques de 16x16 px (~450 m) de `bloques_control.npz` (escrito por pares_control.py), sin restar rampa y referidos a la mediana
 # de la zona estable de cada mapa (a más de 15 km del epicentro y con coherencia > 0.6). Mínimo: el del LOS suavizado a menos de 12 km
 # del epicentro y a más de 5 km de los volcanes. Dentro: a menos de 4 km del mínimo; fuera: corona de 8-15 km (como la Tabla 6 de la V6).
