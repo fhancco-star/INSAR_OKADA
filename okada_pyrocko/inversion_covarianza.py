@@ -259,7 +259,7 @@ def norte_y_escala(ax, km, lat, loc_norte="upper right", loc_escala="lower right
 def figura(caso="C30", ventana=(-71.845, -71.672, -15.845, -15.731)):
     """Figura 8: observado, modelo (con rampa) y residual de los dos escenarios del artículo, (a) N115 y (b) N131, con la traza de cada falla."""
     import matplotlib; matplotlib.use("Agg"); import matplotlib.pyplot as plt
-    from matplotlib.patches import Polygon; from matplotlib.lines import Line2D
+    from matplotlib.patches import Patch, Polygon; from matplotlib.lines import Line2D
     ESC = (("N115", "AR-43-d", "#c1121f", "Colihuire–Huatajcucho"), ("N131", "AR-43-h", "#7b2cbf", "Hualca Hualca–Jatun Rumi"))
     T = pd.read_csv(SALIDA / "covarianza_inversion.csv", encoding="utf-8-sig"); T = T[T.caso == caso].set_index("escenario")
     trazas = {e[1]: [] for e in ESC}
@@ -268,7 +268,7 @@ def figura(caso="C30", ventana=(-71.845, -71.672, -15.845, -15.731)):
             c, h = q["properties"].get("codigo"), q["geometry"]
             if c in trazas: trazas[c] += [np.array(x)[:, :2] for x in (h["coordinates"] if h["type"] == "MultiLineString" else [h["coordinates"]])]
     lon0, lat0 = -71.75, -15.80; kl = 111.32 * math.cos(math.radians(lat0)); geo = lambda E, N: (lon0 + np.asarray(E) / kl, lat0 + np.asarray(N) / 110.54)
-    x0, x1, y0, y1 = ventana; lim = max(float(np.percentile(np.abs(datos(k)[0]), 98)) for k in "AD"); M = {}
+    x0, x1, y0, y1 = ventana; lim = 15.0; M = {}
     with plt.rc_context({"font.size": 7.5, "axes.linewidth": .6, "xtick.major.width": .5, "ytick.major.width": .5, "xtick.major.size": 2.2, "ytick.major.size": 2.2}):
         W, izq, der, dx, dy = 6.3, .74, .05, .07, .07; ax_w = (W - izq - der - 2 * dx) / 3; ax_h = ax_w * (y1 - y0) * 110.54 / ((x1 - x0) * kl)
         H = 4 * ax_h + 2 * dy + .40 + .78 + .98; fig = plt.figure(figsize=(W, H)); arriba = H - .40
@@ -282,7 +282,7 @@ def figura(caso="C30", ventana=(-71.845, -71.672, -15.845, -15.731)):
                 d, E, N, _ = datos(k); R = np.column_stack([np.ones_like(E), E, N]); m = desplazamiento(p, -90.0, E, N, q.slip_m) @ vector_los(k); m = m + R @ np.linalg.lstsq(R, d - m, rcond=None)[0]
                 lo, la = geo(E, N); den = (lo > x0) & (lo < x1) & (la > y0) & (la < y1); M[e, k] = m[den]
                 for j, (tit, val) in enumerate((("Observado", d), ("Modelo (con rampa)", m), ("Residual", d - m))):
-                    ax = fig.add_axes([(izq + j * (ax_w + dx)) / W, (y_b - (i + 1) * ax_h - i * dy) / H, ax_w / W, ax_h / H]); ax.set_xlim(x0, x1); ax.set_ylim(y0, y1)
+                    ax = fig.add_axes([(izq + j * (ax_w + dx)) / W, (y_b - (i + 1) * ax_h - i * dy) / H, ax_w / W, ax_h / H]); ax.set_xlim(x0, x1); ax.set_ylim(y0, y1); ax.set_facecolor("0.80")   # gris: sin datos (el blanco es el cero)
                     sc = ax.scatter(lo[den], la[den], c=val[den], s=(0.47 / ((x1 - x0) * kl) * ax_w * 72 * 1.04) ** 2, cmap="RdBu", vmin=-lim, vmax=lim, marker="s", linewidths=0, rasterized=True)
                     for t in trazas[cod]: ax.plot(t[:, 0], t[:, 1], color="w", lw=2.4); ax.plot(t[:, 0], t[:, 1], color=col, lw=1.3)
                     if j: ax.add_patch(Polygon(esq, closed=True, fill=False, ec="w", lw=3, zorder=4)); ax.add_patch(Polygon(esq, closed=True, fill=False, ec="k", lw=1.1, zorder=4)); ax.plot(esq[:2, 0], esq[:2, 1], color="k", lw=2.4, zorder=4, solid_capstyle="butt")
@@ -292,9 +292,9 @@ def figura(caso="C30", ventana=(-71.845, -71.672, -15.845, -15.731)):
                     if i == 0: ax.set_title(tit, fontsize=7.6, pad=2.5)
                     if j == 0: ax.set_ylabel(f"{geom}\nLatitud (°)", fontsize=7.3, labelpad=2)
                     if i == 1: ax.set_xlabel("Longitud (°)", fontsize=7.3, labelpad=1.5)
-        cb = fig.colorbar(sc, cax=fig.add_axes([.32, .53 / H, .45, .09 / H]), orientation="horizontal"); cb.ax.tick_params(labelsize=6.5, pad=1.5); cb.set_label("LOS (mm)", fontsize=7.2, labelpad=1)
-        fig.legend(handles=[Line2D([], [], marker="*", ms=8, mfc="gold", mec="k", mew=.6, ls="", label="Epicentro IGP"), Line2D([], [], marker="s", ms=5, mfc="w", mec="k", ls="", label="Plano ajustado")]
-                   + [Line2D([], [], color=c, lw=1.4, label=f"Falla {n}") for _, _, c, n in ESC], loc="lower center", ncol=4, fontsize=6.8, frameon=False, bbox_to_anchor=(.545, -.004), handletextpad=.5, columnspacing=1.4)
+        cb = fig.colorbar(sc, cax=fig.add_axes([.32, .53 / H, .45, .09 / H]), orientation="horizontal", ticks=[-15, -10, -5, 0, 5, 10, 15]); cb.ax.tick_params(labelsize=6.5, pad=1.5); cb.set_label("LOS (mm)", fontsize=7.2, labelpad=1)
+        fig.legend(handles=[Line2D([], [], marker="*", ms=8, mfc="gold", mec="k", mew=.6, ls="", label="Epicentro IGP"), Line2D([], [], marker="s", ms=5, mfc="w", mec="k", ls="", label="Plano ajustado"), Patch(fc="0.80", ec="0.5", lw=.4, label="Sin datos")]
+                   + [Line2D([], [], color=c, lw=1.4, label=f"Falla {n}") for _, _, c, n in ESC], loc="lower center", ncol=5, handlelength=1.4, fontsize=6.8, frameon=False, bbox_to_anchor=(.52, -.004), handletextpad=.5, columnspacing=.9)
         for x in ("png", "pdf"): fig.savefig(SALIDA / f"okada_covarianza_escenarios.{x}", dpi=350)
         plt.close(fig)
     print(f"escala +-{lim:.1f} mm; diferencia máxima entre los dos modelos en la ventana (mm):", {k: round(float(np.abs(M["N115", k] - M["N131", k]).max()), 2) for k in "AD"}, "| ventana km:", round((x1 - x0) * kl, 1), round((y1 - y0) * 110.54, 1), "| fig cm", round(W * 2.54, 1), round(H * 2.54, 1), "panel", round(ax_w, 2), round(ax_h, 2))
