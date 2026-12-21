@@ -15,6 +15,7 @@
 # %%
 from pathlib import Path
 from concurrent.futures import ProcessPoolExecutor
+import json
 import math
 import numpy as np
 import pandas as pd
@@ -25,6 +26,7 @@ SALIDA = BASE / "salida"                 # se crea sola
 SALIDA.mkdir(exist_ok=True)
 BLOQUES = SALIDA / "bloques_okada.npz"
 CONTROL = BASE.parent / "pares_control" / "salida" / "control_prueba_nula.csv"
+FALLAS = BASE.parent / "figuras" / "datos"      # trazas digitalizadas de INGEMMET (2015)
 MU, NU = 32e9, 0.25
 SEMILLA = 20261216
 NOMBRES = ["dE", "dN", "ztop", "strike", "dip", "L", "W"]
@@ -105,9 +107,6 @@ def cruce(z, c, u):
     i = i[-1]; return z[i] if i == z.size - 1 else z[i] + (c[i] - u) / (c[i] - c[i + 1]) * (z[i + 1] - z[i])
 
 
-VENTANA_FIG = (-71.9, -71.6, -15.95, -15.65)   # misma ventana (lon mín, lon máx, lat mín, lat máx) que la figura del ajuste conjunto
-
-
 def norte_y_escala(ax, km, lat, loc_norte="upper right", loc_escala="lower right", tam=8):
     """Flecha del norte y barra de escala de dos tramos (km en total, como la de la Figura 5), en un panel en longitud/latitud con los límites ya fijados."""
     from matplotlib.offsetbox import AnchoredOffsetbox, DrawingArea, TextArea, VPacker
@@ -125,49 +124,61 @@ def norte_y_escala(ax, km, lat, loc_norte="upper right", loc_escala="lower right
         ax.text(xe + i * lx, ye + alto + .32 * tam * pt, t, ha="center", va="bottom", fontsize=tam, zorder=8, bbox=dict(boxstyle="round,pad=0.05", fc="white", ec="none", alpha=.7))
 
 
-def figura_consistencia(esc="N115", ventana=VENTANA_FIG):
-    """Mapa de la prueba de consistencia: la fuente ajustada con una sola geometría, proyectada sin reajustar a la otra
-    (allí solo se ajusta una rampa). Lee consistencia_geometrias.csv. Contornos: predicción con rampa en -12, -8 y -4 mm."""
+def figura_consistencia(esc="N115", ventana=(-71.862, -71.629, -15.885, -15.695)):
+    """Figura 9: la fuente ajustada con una sola geometría, proyectada sin reajustar a la otra (allí solo se ajusta una rampa).
+    Lee consistencia_geometrias.csv. Contornos: predicción con rampa en -12, -8 y -4 mm."""
     import matplotlib; matplotlib.use("Agg"); import matplotlib.pyplot as plt
-    from matplotlib.patches import Polygon
+    from matplotlib.lines import Line2D; from matplotlib.patches import Polygon; from matplotlib.patheffects import withStroke
     C = pd.read_csv(SALIDA / "consistencia_geometrias.csv", encoding="utf-8-sig"); C = C[C.escenario == esc].set_index("ajuste")
-    lon0, lat0 = -71.75, -15.80; kl = 111.32 * math.cos(math.radians(lat0))
-    geo = lambda E, N: (lon0 + np.asarray(E) / kl, lat0 + np.asarray(N) / 110.54)
+    COL, CONJ = "#c1121f", "#00a03c"; halo = lambda lw: [withStroke(linewidth=lw, foreground="w")]
+    trazas = []
+    for q in json.loads((FALLAS / "falla_AR43d_colihuire_huatajcucho.geojson").read_text("utf-8"))["features"]:
+        h = q["geometry"]; trazas += [np.array(x)[:, :2] for x in (h["coordinates"] if h["type"] == "MultiLineString" else [h["coordinates"]])]
+    lon0, lat0 = -71.75, -15.80; kl = 111.32 * math.cos(math.radians(lat0)); geo = lambda E, N: (lon0 + np.asarray(E) / kl, lat0 + np.asarray(N) / 110.54)
 
     def plano(p):
-        s, di = math.radians(p[3]), math.radians(p[4]); us = np.array([math.sin(s), math.cos(s)]); ud = np.array([math.cos(s), -math.sin(s)])
-        h = p[6] * math.cos(di); arr, aba = p[:2] - .5 * h * ud, p[:2] + .5 * h * ud
-        q = np.array([arr - .5 * p[5] * us, arr + .5 * p[5] * us, aba + .5 * p[5] * us, aba - .5 * p[5] * us]); return np.column_stack(geo(q[:, 0], q[:, 1]))
+        s, di = math.radians(p[3]), math.radians(p[4]); us = np.array([math.sin(s), math.cos(s)]); ud = np.array([math.cos(s), -math.sin(s)]); h = p[6] * math.cos(di)
+        u, v = p[:2] - .5 * h * ud, p[:2] + .5 * h * ud; q = np.array([u - .5 * p[5] * us, u + .5 * p[5] * us, v + .5 * p[5] * us, v - .5 * p[5] * us]); return np.column_stack(geo(q[:, 0], q[:, 1]))
 
-    x0, x1, y0, y1 = ventana; tam = (0.47 * 3.2 * 72 / ((x1 - x0) * kl)) ** 2          # bloque de ~450 m
-    gE, gN = np.meshgrid(np.arange((x0 - lon0) * kl, (x1 - lon0) * kl, .25), np.arange((y0 - lat0) * 110.54, (y1 - lat0) * 110.54, .25))
-    pc = plano(C.loc["conjunto", NOMBRES].to_numpy(float))
-    fig, axs = plt.subplots(2, 3, figsize=(11, 7.6), sharex=True, sharey=True)
-    for i, (aj, k, nom, usado) in enumerate((("solo D", "A", "Ascendente", "descendente"), ("solo A", "D", "Descendente", "ascendente"))):
-        q = C.loc[aj]; p = q[NOMBRES].to_numpy(float); pp = plano(p); zc = p[2] + .5 * p[6] * math.sin(math.radians(p[4]))
-        d, E, N, _ = datos(k); m = desplazamiento(p, -90.0, E, N, q.slip_m) @ vector_los(k); R = np.column_stack([np.ones_like(E), E, N])
-        cr = np.linalg.lstsq(R, d - m, rcond=None)[0]; m = m + R @ cr; lim = float(np.percentile(np.abs(d), 98)); lo, la = geo(E, N)
-        mg = (desplazamiento(p, -90.0, gE, gN, q.slip_m) @ vector_los(k)).reshape(gE.shape) + cr[0] + cr[1] * gE + cr[2] * gN
-        for j, (tit, v) in enumerate((("Observado", d), (f"Predicción de la fuente\najustada con el {usado}", m), ("Residual", d - m))):
-            ax = axs[i, j]; sc = ax.scatter(lo, la, c=v, s=tam, cmap="RdBu", vmin=-lim, vmax=lim, marker="s", linewidths=0)
-            if j == 0:
-                cs = ax.contour(*geo(gE, gN), mg, levels=[-12, -8, -4], colors="k", linewidths=.8, linestyles="solid")
-                ax.clabel(cs, fmt="%d", fontsize=7, inline_spacing=2)
-            ax.add_patch(Polygon(pc, closed=True, fill=False, ec="0.35", lw=1.0, ls="--"))
-            ax.add_patch(Polygon(pp, closed=True, fill=False, ec="k", lw=1.0)); ax.plot(pp[:2, 0], pp[:2, 1], color="k", lw=2.2)
-            ax.plot(lon0, lat0, marker="*", ms=12, mfc="gold", mec="k", ls=""); ax.set_title(f"{nom}: {tit}", fontsize=9)
-            ax.set_xlim(x0, x1); ax.set_ylim(y0, y1); ax.set_aspect(1 / math.cos(math.radians(lat0))); ax.grid(ls=":", lw=.4, alpha=.6)
-            if i == 1: ax.set_xlabel("Longitud (°)")
-            if j == 0: ax.set_ylabel("Latitud (°)")
-            if j == 1:
-                ax.text(.03, .97, f"Fuente del {usado}:\n$M_w$ {q.Mw:.2f}, buzamiento {p[4]:.0f}°\ncentroide a {zc:.1f} km", transform=ax.transAxes,
-                        fontsize=7.5, va="top", bbox=dict(boxstyle="round,pad=0.3", fc="white", ec="0.5", alpha=.9))
-        fig.colorbar(sc, ax=axs[i, :], fraction=.015, pad=.01, label="LOS (mm)")
-    for ax in axs.flat:
-        norte_y_escala(ax, 10, lat0, loc_escala="lower left")   # flecha del norte y barra de escala en cada panel
-    fig.suptitle(f"Prueba de consistencia (rumbo {p[3]:.0f}°): cada fuente se ajustó con una sola geometría y se proyecta, sin reajustar, a la otra", fontsize=10)
-    for e in ("png", "pdf"): fig.savefig(SALIDA / f"consistencia_{esc}.{e}", dpi=300, bbox_inches="tight")
-    plt.close(fig)
+    x0, x1, y0, y1 = ventana; lim = max(float(np.percentile(np.abs(datos(k)[0]), 98)) for k in "AD"); pc = plano(C.loc["conjunto", NOMBRES].to_numpy(float))
+    gE, gN = np.meshgrid(np.arange((x0 - lon0) * kl, (x1 - lon0) * kl, .2), np.arange((y0 - lat0) * 110.54, (y1 - lat0) * 110.54, .2))
+    with plt.rc_context({"font.size": 7.5, "axes.linewidth": .6, "xtick.major.width": .5, "ytick.major.width": .5, "xtick.major.size": 2.2, "ytick.major.size": 2.2}):
+        W, izq, der, dx = 6.3, .60, .05, .07; ax_w = (W - izq - der - 2 * dx) / 3; ax_h = ax_w * (y1 - y0) * 110.54 / ((x1 - x0) * kl)
+        H = 2 * ax_h + .40 + .78 + 1.12; fig = plt.figure(figsize=(W, H)); arriba = H - .40
+        for b, (aj, k, tit_b, corta) in enumerate((("solo D", "A", "Fuente ajustada con la descendente, proyectada a la ascendente", "ascendente"),
+                                                   ("solo A", "D", "Fuente ajustada con la ascendente, proyectada a la descendente", "descendente"))):
+            y_b = arriba - b * (ax_h + .78); q = C.loc[aj]; p = q[NOMBRES].to_numpy(float); pp = plano(p); zc = p[2] + .5 * p[6] * math.sin(math.radians(p[4]))
+            d, E, N, _ = datos(k); G = vector_los(k); R = np.column_stack([np.ones_like(E), E, N]); m = desplazamiento(p, -90.0, E, N, q.slip_m) @ G
+            cr = np.linalg.lstsq(R, d - m, rcond=None)[0]; m = m + R @ cr; lo, la = geo(E, N); den = (lo > x0) & (lo < x1) & (la > y0) & (la < y1)
+            mg = (desplazamiento(p, -90.0, gE, gN, q.slip_m) @ G).reshape(gE.shape) + cr[0] + cr[1] * gE + cr[2] * gN
+            rms = float(np.sqrt(np.mean((d - m) ** 2))); print(f"{aj} -> {k}: RMS {rms:.3f} mm (tabla {q['rms_' + k]:.3f}); Mw {q.Mw:.2f}, buz. {p[4]:.0f}, centroide {zc:.1f} km")
+            fig.text(izq / W, (y_b + .22) / H, f"({'ab'[b]}) {tit_b}", fontsize=8.6, fontweight="bold", va="bottom"); fig.add_artist(Line2D([izq / W, 1 - der / W], [(y_b + .19) / H] * 2, color="0.25", lw=1.0))
+            for j, (tit, val) in enumerate(((f"Observado ({corta})", d), ("Predicción (con rampa)", m), ("Residual", d - m))):
+                ax = fig.add_axes([(izq + j * (ax_w + dx)) / W, (y_b - ax_h) / H, ax_w / W, ax_h / H]); ax.set_xlim(x0, x1); ax.set_ylim(y0, y1)
+                sc = ax.scatter(lo[den], la[den], c=val[den], s=(0.47 / ((x1 - x0) * kl) * ax_w * 72 * 1.04) ** 2, cmap="RdBu", vmin=-lim, vmax=lim, marker="s", linewidths=0, rasterized=True)
+                for t in trazas: ax.plot(t[:, 0], t[:, 1], color=COL, lw=1.3, path_effects=halo(2.4))
+                if j == 0:
+                    cs = ax.contour(*geo(gE, gN), mg, levels=[-12, -8, -4], colors="k", linewidths=.8, linestyles="solid", zorder=3); cs.set_path_effects(halo(1.8))
+                    for nivel, segs in zip(cs.levels, cs.allsegs):           # número al norte en (a) y al sureste en (b), donde los contornos están más separados
+                        s = max(segs, key=len); r = math.radians((80, -35)[b]); i = np.argmax((s[:, 0] - s[:, 0].mean()) * math.cos(r) + (s[:, 1] - s[:, 1].mean()) * math.sin(r)); ax.text(*s[i], f"−{abs(nivel):.0f}", fontsize=5.8, ha="center", va="center", zorder=6, path_effects=halo(2))
+                else:
+                    ax.add_patch(Polygon(pp, closed=True, fill=False, ec="w", lw=2.8, zorder=4)); ax.add_patch(Polygon(pp, closed=True, fill=False, ec="k", lw=1.1, zorder=4)); ax.plot(pp[:2, 0], pp[:2, 1], color="k", lw=2.4, zorder=4, solid_capstyle="butt")
+                    ax.add_patch(Polygon(pc, closed=True, fill=False, ec=CONJ, lw=1.0, ls=(0, (2.2, 1.2)), zorder=4.5))
+                caja = dict(transform=ax.transAxes, fontsize=6.3, va="top", linespacing=1.15, zorder=9, bbox=dict(boxstyle="round,pad=0.25", fc="w", ec="0.6", lw=.4))
+                if j == 1: ax.text(.03, .965, f"$M_w$ {q.Mw:.2f}, buzamiento {p[4]:.0f}°\ncentroide a {zc:.1f} km", **caja)
+                if j == 2: ax.text(.03, .965, f"RMS {rms:.1f} mm", **caja)
+                ax.plot(lon0, lat0, marker="*", ms=8, mfc="gold", mec="k", mew=.6, ls="", zorder=5); norte_y_escala(ax, 10, lat0, loc_escala="lower left", tam=5.5)
+                ax.set_xticks([-71.83, -71.75, -71.67]); ax.set_yticks([-15.85, -15.80, -15.75, -15.70]); ax.xaxis.set_major_formatter("{x:.2f}"); ax.yaxis.set_major_formatter("{x:.2f}")
+                ax.tick_params(labelsize=6.5, pad=1.8, labelleft=j == 0); ax.set_title(tit, fontsize=7.6, pad=2.5); ax.set_xlabel("Longitud (°)", fontsize=7.3, labelpad=1.5)
+                if j == 0: ax.set_ylabel("Latitud (°)", fontsize=7.3, labelpad=2)
+        cb = fig.colorbar(sc, cax=fig.add_axes([.32, .67 / H, .45, .09 / H]), orientation="horizontal"); cb.ax.tick_params(labelsize=6.5, pad=1.5); cb.set_label("LOS (mm)", fontsize=7.2, labelpad=1)
+        fig.legend(handles=[Line2D([], [], marker="*", ms=8, mfc="gold", mec="k", mew=.6, ls="", label="Epicentro IGP"), Line2D([], [], color=COL, lw=1.4, label="Falla Colihuire–Huatajcucho"),
+                            Line2D([], [], marker="s", ms=5, mfc="w", mec="k", ls="", label="Plano ajustado con una geometría"), Line2D([], [], color="k", lw=.8, label="Contornos de la predicción (mm)"),
+                            Line2D([], [], color=CONJ, lw=1.0, ls=(0, (2.2, 1.2)), label="Plano del ajuste conjunto (Figura 8)")],
+                   loc="lower center", ncol=3, fontsize=6.8, frameon=False, bbox_to_anchor=(.545, -.006), handletextpad=.5, columnspacing=1.4)
+        for x in ("png", "pdf"): fig.savefig(SALIDA / f"consistencia_{esc}.{x}", dpi=350)
+        plt.close(fig)
+    print("escala", round(lim, 2), "| ventana km", round((x1 - x0) * kl, 1), round((y1 - y0) * 110.54, 1), "| fig cm", round(W * 2.54, 1), round(H * 2.54, 1))
 
 
 def figura_detectabilidad(plano="USGS 98/50/-76", ri=2.5):
