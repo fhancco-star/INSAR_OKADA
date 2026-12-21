@@ -23,6 +23,7 @@ from rasterio.warp import reproject, Resampling
 import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
 from matplotlib.patches import Rectangle
+from matplotlib.patheffects import withStroke
 from scipy.ndimage import binary_erosion
 
 import os
@@ -93,7 +94,7 @@ VOLCANES = [("Hualca Hualca", -71.872, -15.725), ("Sabancaya", -71.857, -15.787)
 COLOR_FALLA = {"AR-43-h": "#7b2cbf", "AR-43-g": "darkorange"}
 TRAZA_AR43D = AREA / "falla_AR43d_colihuire_huatajcucho.geojson"
 FALLAS_CERCANAS = AREA / "fallas_cercanas_epicentro.geojson"
-ALPHA_LOS = 0.65              # transparencia del LOS sobre el relieve sombreado
+ALPHA_LOS = 0.85              # opacidad del LOS sobre el relieve sombreado (decisión del usuario, 21 dic 2026; antes 0.65)
 PAISES = AREA / "naturalearth" / "ne_50m_admin_0_countries.geojson"
 
 # %%
@@ -304,12 +305,13 @@ def simbolo_los(ax, rumbos, titulos=None, loc="upper left", L=34, fs=8, borderpa
 def dibujar_caracteristicas(ax, leyenda=True):
     """Mismos elementos y símbolos que la Figura 1 (leyenda, escala, norte y mapa de ubicación)."""
     lat_medio = 0.5 * (EXTENT[2] + EXTENT[3])
+    borde = lambda lw: [withStroke(linewidth=lw + 1.8, foreground="white")]   # borde blanco: las trazas se leen sobre colores intensos
     for t in traza:
-        ax.plot(t[:, 0], t[:, 1], color="firebrick", lw=2.0, zorder=4)
+        ax.plot(t[:, 0], t[:, 1], color="firebrick", lw=2.0, zorder=4, path_effects=borde(2.0))
     for prop, tr in cercanas:
         cod = prop["codigo"]
         ax.plot(tr[:, 0], tr[:, 1], color=COLOR_FALLA.get(cod, "darkorange"), lw=1.6, zorder=3,
-                ls="-" if cod != "sin código" else (0, (4, 2)))
+                ls="-" if cod != "sin código" else (0, (4, 2)), path_effects=borde(1.6))
     for nombre, lon, lat in VOLCANES:
         ax.plot(lon, lat, marker="^", ms=8, mfc="saddlebrown", mec="k", ls="", zorder=5)
         izq = True   # todos los nombres de volcanes a la izquierda de su triángulo
@@ -329,7 +331,8 @@ def dibujar_caracteristicas(ax, leyenda=True):
     ax.plot(*CENTROIDE_USGS, marker="D", ms=5.5, mfc="deepskyblue", mec="k", ls="", zorder=8)
 
     # escala gráfica de 20 km (0, 10, 20 km) y flecha del norte
-    x0, y0 = EXTENT[0] + 0.07, EXTENT[2] + 0.05
+    MARGEN_INF = 0.02                  # fracción de la altura: base común de la escala y del mapa de Perú
+    x0, y0 = EXTENT[0] + 0.07, EXTENT[2] + MARGEN_INF * (EXTENT[3] - EXTENT[2])
     dx10 = 10 / km_lon(y0); dy = 0.01
     for k, c in enumerate(("k", "w")):
         ax.add_patch(Rectangle((x0 + k * dx10, y0), dx10, dy, fc=c, ec="k", lw=0.8, zorder=8))
@@ -343,7 +346,8 @@ def dibujar_caracteristicas(ax, leyenda=True):
     ax.text(xn, EXTENT[3] - 0.307 * H, "N", ha="center", va="bottom", fontsize=9, fontweight="bold", zorder=8,
             bbox=dict(boxstyle="round,pad=0.05", fc="white", ec="none", alpha=0.7))
     # mapa de ubicación de Perú (abajo a la derecha)
-    axi = ax.inset_axes([0.80, 0.02, 0.18, 0.27], zorder=9)
+    axi = ax.inset_axes([0.80, MARGEN_INF, 0.18, 0.27], zorder=9)
+    axi.set_anchor("S")                # el aspecto fijo lo encoge: se apoya en la base, no en el centro
     for nombre, rings in paises:
         for r_ in rings:
             axi.fill(r_[:, 0], r_[:, 1], fc="#d9d9d9" if nombre != "Peru" else "white", ec="0.35", lw=0.4)

@@ -91,7 +91,7 @@ EXTENT = (-72.47, -71.07, -16.11, -15.02)
 PERCENTIL_COLOR = (2, 98)        # el límite de color es simétrico: max(|P2|, |P98|)
 CMAP = "RdBu"                    # divergente centrado en 0 (azul = positivo, rojo = negativo)
 BORDE_PX = 20                    # píxeles que se recortan en el borde de la franja (solo en el dibujo); la banda espuria del borde sur mide ~15
-ALPHA_LOS = 0.70
+ALPHA_LOS = 0.85                 # opacidad sobre el relieve sombreado (como la Fig. 3; decisión del usuario, 21 dic 2026; antes 0.70)
 
 EPI_IGP = (-71.75, -15.80)
 EPI_USGS = (-71.5943, -15.6647)
@@ -399,12 +399,13 @@ def simbolo_los(ax, rumbos, titulos=None, loc="upper left", L=34, fs=8, borderpa
 
 def dibujar_caracteristicas(ax, leyenda=True):
     """Mismos elementos y símbolos que la Figura 1 (leyenda, escala, norte y mapa de ubicación)."""
+    borde = lambda lw: [pe.withStroke(linewidth=lw + 1.8, foreground="white")]   # borde blanco: las trazas se leen sobre colores intensos
     for t in traza:
-        ax.plot(t[:, 0], t[:, 1], color="firebrick", lw=2.0, zorder=4)
+        ax.plot(t[:, 0], t[:, 1], color="firebrick", lw=2.0, zorder=4, path_effects=borde(2.0))
     for prop, tr in cercanas:
         cod = prop["codigo"]
         ax.plot(tr[:, 0], tr[:, 1], color=COLOR_FALLA.get(cod, "darkorange"), lw=1.6, zorder=3,
-                ls="-" if cod != "sin código" else (0, (4, 2)))
+                ls="-" if cod != "sin código" else (0, (4, 2)), path_effects=borde(1.6))
     for nombre, lo, la in VOLCANES:
         ax.plot(lo, la, marker="^", ms=8, mfc="saddlebrown", mec="k", ls="", zorder=5)
         izq = True   # todos los nombres de volcanes a la izquierda de su triángulo
@@ -427,7 +428,8 @@ def dibujar_caracteristicas(ax, leyenda=True):
     ax.plot(*EPI_USGS, marker="*", ms=12, mfc="deepskyblue", mec="k", ls="", zorder=7)
     ax.plot(*CENTROIDE_USGS, marker="D", ms=5.5, mfc="deepskyblue", mec="k", ls="", zorder=8)
 
-    x0, y0 = EXTENT[0] + 0.07, EXTENT[2] + 0.05
+    MARGEN_INF = 0.02                  # fracción de la altura: base común de la escala y del mapa de Perú
+    x0, y0 = EXTENT[0] + 0.07, EXTENT[2] + MARGEN_INF * (EXTENT[3] - EXTENT[2])
     dx10 = 10 / km_lon(y0); dy = 0.01
     for k, c in enumerate(("k", "w")):
         ax.add_patch(Rectangle((x0 + k * dx10, y0), dx10, dy, fc=c, ec="k", lw=0.8, zorder=8))
@@ -441,7 +443,8 @@ def dibujar_caracteristicas(ax, leyenda=True):
     ax.text(xn, EXTENT[3] - 0.307 * H, "N", ha="center", va="bottom", fontsize=9, fontweight="bold", zorder=8,
             bbox=dict(boxstyle="round,pad=0.05", fc="white", ec="none", alpha=0.7))
 
-    axi = ax.inset_axes([0.80, 0.02, 0.18, 0.27], zorder=9)
+    axi = ax.inset_axes([0.80, MARGEN_INF, 0.18, 0.27], zorder=9)
+    axi.set_anchor("S")                # el aspecto fijo lo encoge: se apoya en la base, no en el centro
     for nombre, rings in paises:
         for r_ in rings:
             axi.fill(r_[:, 0], r_[:, 1], fc="#d9d9d9" if nombre != "Peru" else "white", ec="0.35", lw=0.4)
