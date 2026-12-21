@@ -1,5 +1,5 @@
 # %% [markdown]
-# # Prueba de consistencia y análisis de detectabilidad (Secciones 3.7 y 4.5 del artículo)
+# # Prueba de consistencia y análisis de detectabilidad (Secciones 3.7, 4.5 y 4.6 del artículo)
 # 1. Consistencia: se ajusta la fuente con UNA sola geometría (mismos datos, límites y covarianza espacial que el ajuste conjunto
 #    de inversion_covarianza.py) y, sin volver a ajustarla, se proyecta a la otra (allí solo se ajusta una rampa). Escenarios: N115 fijo y rumbo libre.
 # 2. Detectabilidad: modelos directos de Mw 5.2 (IGP) y 5.4 (USGS) con el centroide a distintas profundidades, dimensiones de Wells y

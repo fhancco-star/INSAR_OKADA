@@ -80,7 +80,7 @@ PERCENTIL_COLOR = (2, 98)     # la escala de color recorta en estos percentiles 
 CMAP = "turbo"               # arcoíris
 BORDE_PX = 20                 # píxeles que se recortan en el borde de la franja (solo en el dibujo): quita el borde espurio de SNAP (~15 px en el borde sur del ascendente)
 
-# Zona estable (la misma de la Sección 3.3 del artículo) y zona epicentral para las estadísticas
+# Zona estable (la misma de la Sección 3.2 del artículo) y zona epicentral para las estadísticas
 EPI_IGP = (-71.75, -15.80)                    # Tavera (2023), Tabla 1
 EPI_USGS = (-71.5943, -15.6647)               # origen USGS (us7000k5zj)
 CENTROIDE_USGS = (-71.7242, -15.7752)         # centroide del tensor de momento (USGS)

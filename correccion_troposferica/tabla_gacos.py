@@ -13,11 +13,11 @@
 # ---
 
 # %% [markdown]
-# # Efecto de la corrección GACOS en una zona estable (Tabla 5 del manuscrito)
+# # Efecto de la corrección GACOS en una zona estable (Tabla 7 del manuscrito)
 #
 # Calcula, para cada par interferométrico, la **desviación estándar de la señal LOS en una zona estable**
 # (lejos del epicentro y de alta coherencia) **antes y después de la corrección GACOS**, y la
-# **pendiente fase–elevación** (Doin et al., 2009) en la misma zona. Con eso rellena la Tabla 5 del artículo:
+# **pendiente fase–elevación** (Doin et al., 2009) en la misma zona. Con eso rellena la Tabla 7 del artículo:
 #
 # | Producto | σ zona estable sin GACOS (mm) | σ zona estable con GACOS (mm) | Pendiente fase–elevación (mm/km) |
 # |---|---|---|---|
@@ -36,7 +36,7 @@
 # elevación y LOS con GACOS a la malla del LOS sin GACOS. Los productos con todas las rutas vacías se omiten.
 # `COMPARACION` permite analizar variantes extra de la corrección (solo van al archivo de detalle).
 #
-# ## Definiciones usadas (las del manuscrito, Sección 3.3)
+# ## Definiciones usadas (las del manuscrito, Secciones 3.2 y 3.3)
 # - **Zona estable**: píxeles a más de `RADIO_EXCLUSION_KM` del epicentro y con coherencia mayor que `COH_MIN`.
 #   Es la **misma máscara** para los valores sin y con GACOS, para que sean comparables.
 # - **σ**: desviación estándar muestral (ddof = 1) de la señal LOS en la zona estable, en mm. Se resta la mediana
@@ -75,8 +75,8 @@ DATOS_INSAR = Path(os.environ.get("INSAR_DATOS", BASE.parent / "datos_insar"))
 # Epicentro (lon, lat): Tabla 1 del informe del IGP (la usada en la Fig. 1 del artículo)
 EPICENTRO = (-71.75, -15.80)
 
-RADIO_EXCLUSION_KM = 15.0   # zona estable: más lejos que esto del epicentro (Sección 3.3)
-COH_MIN = 0.6               # zona estable: coherencia mayor que este valor (Sección 3.3)
+RADIO_EXCLUSION_KM = 15.0   # zona estable: más lejos que esto del epicentro (Sección 3.2)
+COH_MIN = 0.6               # zona estable: coherencia mayor que este valor (Sección 3.2)
 
 # Unidades de los LOS: factor para pasar a mm.
 #   metros (SNAP: displacement_VV) -> 1000.0 ; milímetros -> 1.0
@@ -117,7 +117,7 @@ ASC_SUB = lambda n: D_ASC / f"subset_{n}_of_collocatet_fase_con_gacos_asc_dsp_TC
 TC_ASC = D_ASC / "S1A_IW_SLC__1SDV_20230518T231700_split_Orb_Stack_esd_ifg_deb_dinsar_ML_flt_TC.data"
 COH_DESC = D_SIN / "S1A_IW_SLC__1SDV_20230524T101558_split_Orb_Stack_esd_ifg_deb_dinsar_ML_flt_TC.data" / "coh_IW3_VV_24May2023_17Jun2023.img"
 
-# Filas de la Tabla 5 (cosísmicos). El nombre debe ser exactamente el de la fila.
+# Filas de la Tabla 7 (cosísmicos). El nombre debe ser exactamente el de la fila.
 COSISMICOS = {
     "Par descendente cosísmico": dict(
         sin_gacos=TC_SIN / "displacement_VV.img",
@@ -400,7 +400,7 @@ plt.show()
 
 # %% [markdown]
 # ## Cómo llevarlo al artículo
-# Pegue el contenido de `tabla_gacos_filas.tex` en las filas de la Tabla 5 (`tab:gacos`) del `.tex`
+# Pegue el contenido de `tabla_gacos_filas.tex` en las filas de la Tabla 7 (`tab:gacos`) del `.tex`
 # (sustituye los `[\ ]`). Las cifras de σ y de pendiente dependen de la máscara (`RADIO_EXCLUSION_KM`, `COH_MIN`):
 # cítelas en el pie de la tabla junto con el número de píxeles (columna `n_pixeles` de `tabla_gacos_detalle.csv`).
 #

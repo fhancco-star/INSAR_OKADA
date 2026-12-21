@@ -9,6 +9,7 @@ Estado: trabajo en curso. Los resultados son preliminares y no deben citarse com
 ## Contenido
 
 ```
+requirements.txt              Versiones de Python y de las bibliotecas usadas en el artículo
 figuras/
   mapa_area_estudio.py        Figura 1 del artículo: mapa de ubicación
   datos/
@@ -41,12 +42,24 @@ pares_control/
   covarianza_ruido.py         Semivariograma y covarianza exponencial del ruido en la zona estable; ejecutar después de pares_control.py
   tabla_lobulo.py             LOS dentro y fuera del lóbulo epicentral (Tabla 6 del artículo); ejecutar después de pares_control.py
   rangos_lobulos.py           Rangos de los lóbulos citados en las Secciones 4.1 y 4.3 (LOS y 2.5D); ejecutar después de pares_control.py
+  dispersion_coherencia.py    Dispersión del LOS según la coherencia en la zona estable (umbral de 0.6, Tabla 5 del artículo);
+                              ejecutar después de pares_control.py
 sismicidad/
   comcat_ver.py               Sismicidad durante los pares InSAR según el IGP, el USGS (ComCat) y el ISC (tensores GCMT), réplica
-                              de Mww 5.1, suma de momentos y distancias entre epicentros (Secciones 2.1, 2.4, 5.4 y 5.5);
+                              de Mww 5.1, suma de momentos y distancias entre epicentros (Secciones 2.1, 2.4, 4.4 y 5.2);
                               necesita conexión a internet
 datos_insar/                  (no incluido) productos InSAR de SNAP; ver abajo
 ```
+
+## Versiones
+
+Los resultados se obtuvieron con Python 3.14.6 y las versiones de `requirements.txt`. Para instalarlas todas:
+
+```
+pip install -r requirements.txt
+```
+
+El procesamiento InSAR se hizo en SNAP 14.0.0 y SNAPHU v1.4.2.
 
 ## Cómo generar el mapa
 
@@ -86,6 +99,7 @@ fragmentos `.tex`) en una subcarpeta `salida/` junto al script. Leen los GeoJSON
 | `pares_control/prueba_nula.py` | `numpy pandas` (lee `salida/bloques_control.npz`, que escribe el script anterior) |
 | `pares_control/covarianza_ruido.py` | `numpy pandas scipy matplotlib` (lee el mismo `bloques_control.npz`) |
 | `pares_control/tabla_lobulo.py` | `numpy pandas` (lee el mismo `bloques_control.npz`) |
+| `pares_control/dispersion_coherencia.py` | `numpy pandas` (lee el mismo `bloques_control.npz`) |
 | `pares_control/rangos_lobulos.py` | `numpy pandas scipy rasterio` (lee el mismo `bloques_control.npz` y los productos InSAR cosísmicos; escribe `salida/rangos_lobulos.txt`) |
 | `sismicidad/comcat_ver.py` | ninguno (solo la biblioteca estándar); consulta el catálogo público del IGP y los servicios FDSN del USGS y del ISC, y escribe en `salida/` `comcat_eventos.csv`, `igp_eventos.csv`, `isc_tensores.csv` y `sismicidad_resumen.txt`. Los catálogos pueden cambiar si las agencias revisan los eventos (consulta del artículo: 20 dic 2026) |
 
