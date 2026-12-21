@@ -22,7 +22,8 @@
 # * Los pares no coinciden en el tiempo (asc. 18 may-11 jun; desc. 24 may-17 jun) y no tienen corrección GACOS.
 # * theta y alpha son los del epicentro (maestra, Tabla 4 del artículo), constantes en toda la escena. theta varía de verdad
 #   unos 36-46 grados dentro de la escena; esto es una aproximación.
-# Salidas (en la subcarpeta salida/): mapas PNG/PDF, `estadisticas_2p5d.csv`, `estadisticas_2p5d_detalle.csv`, `estadisticas_2p5d_filas.tex`.
+# Salidas (en la subcarpeta salida/): mapas PNG/PDF, `estadisticas_2p5d.csv`, `estadisticas_2p5d_detalle.csv`, `estadisticas_2p5d_filas.tex`,
+# `perfil_2p5d.csv` (A-A'), `perfil_2p5d_B.csv` (B-B'), `perfil_2p5d_filas.tex`, `secciones_2p5d.csv` y `secciones_2p5d.png/pdf`.
 
 # %%
 from pathlib import Path
@@ -35,7 +36,7 @@ import matplotlib.pyplot as plt
 import matplotlib.patheffects as pe
 from matplotlib.lines import Line2D
 from matplotlib.patches import Rectangle
-from matplotlib.colors import LightSource
+from matplotlib.colors import LightSource, LinearSegmentedColormap
 from scipy.ndimage import binary_erosion
 
 import os
@@ -89,9 +90,11 @@ MALLA_REF = "D"                  # la malla común es la de este producto (la as
 
 EXTENT = (-72.47, -71.07, -16.11, -15.02)
 PERCENTIL_COLOR = (2, 98)        # el límite de color es simétrico: max(|P2|, |P98|)
-CMAP = "RdBu"                    # divergente centrado en 0 (azul = positivo, rojo = negativo)
+# Paleta divergente fluorescente, a medida y centrada en 0: magenta-naranja-amarillo (negativo), blanco (0), cian-azul (positivo).
+CMAP = LinearSegmentedColormap.from_list("fluor", ["#e6007e", "#ff2a2a", "#ff9100", "#fff000", "#ffffff",
+                                                   "#7dffef", "#00e5ff", "#0090ff", "#3d00ff"], N=512)
 BORDE_PX = 20                    # píxeles que se recortan en el borde de la franja (solo en el dibujo); la banda espuria del borde sur mide ~15
-ALPHA_LOS = 0.85                 # opacidad sobre el relieve sombreado (como la Fig. 3; decisión del usuario, 21 dic 2026; antes 0.70)
+ALPHA_LOS = 0.85                 # opacidad sobre el relieve sombreado (como la Fig. 3)
 
 EPI_IGP = (-71.75, -15.80)
 EPI_USGS = (-71.5943, -15.6647)
@@ -100,7 +103,8 @@ RADIO_EXCLUSION_KM = 15.0
 COH_MIN = 0.6
 RADIOS_EPICENTRO_KM = (5.0, 10.0)
 
-# Perfil perpendicular a la falla AR-43-d (tramo más cercano al epicentro), centrado en el epicentro del IGP
+# Perfiles de 20 km centrados en el epicentro del IGP: A-A' es perpendicular a la falla AR-43-d (tramo más cercano al epicentro)
+# y B-B', a la AR-43-h Hualca Hualca-Jatun Rumi (rumbo medio de toda la traza)
 SEMILARGO_PERFIL_KM = 10.0       # el perfil mide 2 x 10 = 20 km
 PASO_PERFIL_KM = 2.0             # separación de las filas de la tabla
 VENTANA_KM = 1.0                 # cada valor es el promedio de una ventana de +-1 km a lo largo y a lo ancho del perfil
@@ -147,6 +151,18 @@ def a_malla(ruta, ref):
     return a
 
 
+def los_a_malla(d, ref):
+    """LOS (m) en la malla de `ref`. Antes de remuestrear se descarta lo que no tiene coherencia: es relleno de SNAP
+    (en el ascendente, una franja oriental de ~6-7 km con un valor constante)."""
+    a, p = leer(d["los"]); c = leer(d["coh"])[0]
+    assert a.shape == c.shape; a[~(np.isfinite(c) & (c > 0))] = np.nan
+    if p["crs"] == ref["crs"] and p["transform"] == ref["transform"] and p["shape"] == ref["shape"]: return a
+    s = np.full(ref["shape"], np.nan)
+    reproject(a, s, src_transform=p["transform"], src_crs=p["crs"], dst_transform=ref["transform"], dst_crs=ref["crs"],
+              resampling=Resampling.bilinear, src_nodata=np.nan, dst_nodata=np.nan)
+    return s
+
+
 def malla_lonlat(ref):
     h, w = ref["shape"]; t = ref["transform"]
     return np.meshgrid(t.c + t.a * (np.arange(w) + 0.5), t.f + t.e * (np.arange(h) + 0.5))
@@ -173,7 +189,7 @@ r_epi = dist_km(lon, lat, EPI_IGP)
 
 los_mm, estable_ref = {}, {}
 for k, d in LOS.items():
-    a = a_malla(d["los"], ref_perfil) * FACTOR_A_MM
+    a = los_a_malla(d, ref_perfil) * FACTOR_A_MM
     coh = a_malla(d["coh"], ref_perfil)
     est = np.isfinite(a) & np.isfinite(coh) & (coh > COH_MIN) & (r_epi > RADIO_EXCLUSION_KM)
     estable_ref[k] = float(np.median(a[est]))
@@ -291,6 +307,14 @@ DEM_RGB = cargar_dem()
 
 # %%
 # ----------------------- PERFIL PERPENDICULAR A LA FALLA -----------------------
+def rumbo_cp(t_):
+    """Rumbo (grados desde el norte, 0-180) de una traza (ajuste por componentes principales)."""
+    x = (t_[:, 0] - EPI_IGP[0]) * km_lon(EPI_IGP[1]); y = (t_[:, 1] - EPI_IGP[1]) * KM_LAT
+    w, v = np.linalg.eigh(np.cov(np.vstack([x, y])))
+    ve, vn = v[:, np.argmax(w)]
+    return math.degrees(math.atan2(ve, vn)) % 180.0
+
+
 def rumbo_traza_cercana():
     """Rumbo (grados desde el norte, 0-180) de la traza AR-43-d más cercana al epicentro (ajuste por componentes principales)."""
     mejor, dmin = None, 1e9
@@ -298,10 +322,7 @@ def rumbo_traza_cercana():
         d_ = dist_km(t_[:, 0], t_[:, 1], EPI_IGP).min()
         if d_ < dmin:
             mejor, dmin = t_, d_
-    x = (mejor[:, 0] - EPI_IGP[0]) * km_lon(EPI_IGP[1]); y = (mejor[:, 1] - EPI_IGP[1]) * KM_LAT
-    w, v = np.linalg.eigh(np.cov(np.vstack([x, y])))
-    ve, vn = v[:, np.argmax(w)]
-    return (math.degrees(math.atan2(ve, vn)) % 180.0), dmin
+    return rumbo_cp(mejor), dmin
 
 if RUMBO_FALLA_MANUAL is None:
     RUMBO_FALLA, DIST_TRAZA = rumbo_traza_cercana()
@@ -309,93 +330,131 @@ else:
     RUMBO_FALLA, DIST_TRAZA = RUMBO_FALLA_MANUAL, float("nan")
 AZ_PERFIL = (RUMBO_FALLA + 90.0) % 180.0        # dirección del perfil: de A (SSO, extremo negativo) a A' (NNE, positivo)
 print(f"Rumbo de la traza más cercana: N{RUMBO_FALLA:.0f}° (a {DIST_TRAZA:.1f} km del epicentro); perfil en azimut {AZ_PERFIL:.0f}°")
+RUMBO_H = rumbo_cp(next(t_ for p_, t_ in cercanas if p_["codigo"] == "AR-43-h"))
+AZ_PERFILES = {"A": AZ_PERFIL, "B": (RUMBO_H + 90.0) % 180.0}     # de A/B (SO, distancias negativas) a A'/B' (NE, positivas)
+print(f"Rumbo medio de la AR-43-h: N{RUMBO_H:.0f}°; perfil B-B' en azimut {AZ_PERFILES['B']:.0f}°")
 
 
 def desplazar(lo, la, az_deg, d_km):
     az = math.radians(az_deg)
     return lo + d_km * math.sin(az) / km_lon(la), la + d_km * math.cos(az) / KM_LAT
 
-EXTREMO_A = desplazar(*EPI_IGP, AZ_PERFIL + 180.0, SEMILARGO_PERFIL_KM)   # A (negativo)
-EXTREMO_B = desplazar(*EPI_IGP, AZ_PERFIL, SEMILARGO_PERFIL_KM)           # A' (positivo)
+EXTREMOS = {p: (desplazar(*EPI_IGP, az + 180.0, SEMILARGO_PERFIL_KM), desplazar(*EPI_IGP, az, SEMILARGO_PERFIL_KM))
+            for p, az in AZ_PERFILES.items()}
 
-# coordenadas locales de cada píxel (este, norte, km) respecto al epicentro y su posición en el perfil
+# coordenadas locales de cada píxel (este, norte, km) respecto al epicentro
 E_km = (lon - EPI_IGP[0]) * km_lon(EPI_IGP[1]); N_km = (lat - EPI_IGP[1]) * KM_LAT
-s_km = E_km * math.sin(math.radians(AZ_PERFIL)) + N_km * math.cos(math.radians(AZ_PERFIL))     # a lo largo del perfil
-t_km = E_km * math.cos(math.radians(AZ_PERFIL)) - N_km * math.sin(math.radians(AZ_PERFIL))     # a lo ancho (paralelo a la falla)
 
-filas_perfil = []
-for s0 in np.arange(-SEMILARGO_PERFIL_KM, SEMILARGO_PERFIL_KM + 1e-9, PASO_PERFIL_KM):
-    m = valido & (np.abs(s_km - s0) <= VENTANA_KM) & (np.abs(t_km) <= VENTANA_KM)
-    fila = dict(distancia_km=round(float(s0), 1), n_pixeles=int(m.sum()))
-    for nombre, c in COMPONENTES.items():
-        v = c["u"][m]
-        fila[f"{nombre}_media_mm"] = float(v.mean()) if v.size >= 30 else np.nan
-        fila[f"{nombre}_std_mm"] = float(v.std(ddof=1)) if v.size >= 30 else np.nan
-    filas_perfil.append(fila)
-perfil = pd.DataFrame(filas_perfil)
-perfil.to_csv(SALIDA / "perfil_2p5d.csv", index=False, float_format="%.2f", encoding="utf-8-sig")
-print(perfil.round(2).to_string(index=False))
+
+def girar(e, n, az):
+    """Coordenadas en el perfil: s, a lo largo (positivo hacia A' o B'); t, a lo ancho (paralelo a la falla)."""
+    a = math.radians(az)
+    return e * math.sin(a) + n * math.cos(a), e * math.cos(a) - n * math.sin(a)
+
+
+def promediar_perfil(az, paso):
+    """Media y desviación estándar de cada componente en una ventana de 2x2 km que avanza `paso` km a lo largo del perfil."""
+    s, t = girar(E_km, N_km, az)
+    banda = valido & (np.abs(t) <= VENTANA_KM) & (np.abs(s) <= SEMILARGO_PERFIL_KM + VENTANA_KM + 0.1)
+    s = s[banda]; val = {k: c["u"][banda] for k, c in COMPONENTES.items()}
+    filas_ = []
+    for s0 in np.arange(-SEMILARGO_PERFIL_KM, SEMILARGO_PERFIL_KM + 1e-9, paso):
+        m = np.abs(s - s0) <= VENTANA_KM
+        fila = dict(distancia_km=round(float(s0), 2), n_pixeles=int(m.sum()))
+        for nombre in COMPONENTES:
+            v = val[nombre][m]
+            fila[f"{nombre}_media_mm"] = float(v.mean()) if v.size >= 30 else np.nan
+            fila[f"{nombre}_std_mm"] = float(v.std(ddof=1)) if v.size >= 30 else np.nan
+        filas_.append(fila)
+    return pd.DataFrame(filas_)
+
+
+perfiles = {p: promediar_perfil(az, PASO_PERFIL_KM) for p, az in AZ_PERFILES.items()}
+for p, tabla in perfiles.items():
+    tabla.to_csv(SALIDA / ("perfil_2p5d.csv" if p == "A" else f"perfil_2p5d_{p}.csv"), index=False, float_format="%.2f", encoding="utf-8-sig")
+    print(f"Perfil {p}-{p}'\n", tabla.round(2).to_string(index=False))
 
 
 def celda(m_, s_):
     return "--" if not np.isfinite(m_) else f"{m_:.1f} $\\pm$ {s_:.1f}".replace("-", "\\(-\\)", 1) if m_ < 0 else f"{m_:.1f} $\\pm$ {s_:.1f}"
 
-with open(SALIDA / "perfil_2p5d_filas.tex", "w", encoding="utf-8") as f:
-    for _, r in perfil.iterrows():
+with open(SALIDA / "perfil_2p5d_filas.tex", "w", encoding="utf-8") as f:      # columnas: vertical y E-O de A-A', vertical y E-O de B-B'
+    for (_, r), (_, q) in zip(perfiles["A"].iterrows(), perfiles["B"].iterrows()):
         d_ = f"{r.distancia_km:+.0f}".replace("-", "\\(-\\)") if r.distancia_km != 0 else "0"
-        f.write(f"{d_} & {celda(r.vertical_media_mm, r.vertical_std_mm)} & {celda(r.este_oeste_media_mm, r.este_oeste_std_mm)} \\\\\n")
+        f.write(" & ".join([d_] + [celda(x_[f"{n_}_media_mm"], x_[f"{n_}_std_mm"]) for x_ in (r, q) for n_ in COMPONENTES]) + " \\\\\n")
 
 # %%
-
-def caja_los(rumbo, L=34, fs=8, titulo=None):
-    """Símbolo de geometría radar, dibujado en puntos (no depende de la escala del mapa; norte hacia arriba).
-    Flecha larga: dirección de vuelo del satélite (rumbo, en grados desde el norte en sentido horario).
-    Flecha corta: dirección de observación (LOS), 90° a la derecha del vuelo (Sentinel-1 mira a la derecha)."""
-    from matplotlib.offsetbox import DrawingArea, TextArea, VPacker
-    from matplotlib.patches import FancyArrow
-    from matplotlib.text import Text
-    a = math.radians(rumbo)
-    v = (math.sin(a), math.cos(a))          # vuelo (este, norte)
-    n = (math.cos(a), -math.sin(a))         # derecha del vuelo = LOS proyectada en el plano horizontal
-    s = 1 if n[0] >= 0 else -1               # lado hacia el que mira el radar (este u oeste)
-    ll, hw = 0.55 * L, 0.24 * L               # largo de la flecha LOS y ancho de la punta de la de vuelo
-    d = 0.12 * L + 0.65 * fs                  # distancia de la etiqueta «Vuelo» a la traza
-    pv = (-n[0] * d - v[0] * 0.08 * L, -n[1] * d - v[1] * 0.08 * L)   # centro de «Vuelo» (lado opuesto a la LOS)
-    # puntos extremos (respecto del centro) para ajustar la caja al dibujo
-    pts = [(e * v[0] * L / 2 + k * n[0] * hw / 2, e * v[1] * L / 2 + k * n[1] * hw / 2) for e in (-1, 1) for k in (-1, 1)]
-    pts += [(n[0] * (ll + 2) + s * 2.1 * fs, n[1] * (ll + 2) + q * 0.6 * fs) for q in (-1, 1)]
-    pts += [(pv[0] + e * v[0] * 1.45 * fs + k * n[0] * 0.6 * fs, pv[1] + e * v[1] * 1.45 * fs + k * n[1] * 0.6 * fs)
-            for e in (-1, 1) for k in (-1, 1)]
-    xs, ys = [p[0] for p in pts], [p[1] for p in pts]
-    m = 2
-    W, H = max(xs) - min(xs) + 2 * m, max(ys) - min(ys) + 2 * m
-    cx, cy = m - min(xs), m - min(ys)
-    da = DrawingArea(W, H, 0, 0)
-    da.add_artist(FancyArrow(cx - v[0] * L / 2, cy - v[1] * L / 2, v[0] * L, v[1] * L, width=0.05 * L,
-                             head_width=hw, head_length=0.28 * L, length_includes_head=True, color="k"))
-    da.add_artist(FancyArrow(cx, cy, n[0] * ll, n[1] * ll, width=0.09 * L, head_width=0.27 * L,
-                             head_length=0.24 * L, length_includes_head=True, color="firebrick"))
-    da.add_artist(Text(cx + n[0] * (ll + 2), cy + n[1] * (ll + 2), "LOS", fontsize=fs, fontweight="bold", color="firebrick",
-                       ha="left" if s > 0 else "right", va="center"))
-    rot = ((90 - rumbo + 90) % 180) - 90    # texto a lo largo de la traza, siempre legible
-    da.add_artist(Text(cx + pv[0], cy + pv[1], "Vuelo", fontsize=fs, ha="center", va="center",
-                       rotation=rot, rotation_mode="anchor"))
-    if titulo:
-        return VPacker(children=[TextArea(titulo, textprops=dict(fontsize=fs)), da], align="center", pad=0, sep=2)
-    return da
+# ----------------------- SECCIONES 2D A LO LARGO DE LOS PERFILES -----------------------
+PASO_SECCION_KM = 0.25           # avance de la ventana de 2x2 km (la misma de la tabla) en las curvas
 
 
-def simbolo_los(ax, rumbos, titulos=None, loc="upper left", L=34, fs=8, borderpad=0.5):
-    """Añade al mapa una caja con el símbolo de una o varias geometrías (lado a lado)."""
-    from matplotlib.offsetbox import AnchoredOffsetbox, HPacker
-    titulos = titulos or [None] * len(rumbos)
-    hijos = [caja_los(r, L, fs, t) for r, t in zip(rumbos, titulos)]
-    hijo = hijos[0] if len(hijos) == 1 else HPacker(children=hijos, align="top", pad=0, sep=1.5 * fs)
-    caja = AnchoredOffsetbox(loc=loc, child=hijo, pad=0.3, borderpad=borderpad, frameon=True)
-    caja.zorder = 9
-    ax.add_artist(caja)
-    return caja
+def cruces(az):
+    """Trazas que cruzan el perfil o terminan a menos de 1 km de él: (código, s en km, cruza, distancia al perfil en km)."""
+    sal = []
+    # solo las dos fallas candidatas (sin la AR-43-g ni las trazas sin código)
+    for cod, t_ in [("AR-43-d", q) for q in traza] + [(p_["codigo"], q) for p_, q in cercanas if p_["codigo"] == "AR-43-h"]:
+        s, t = girar((t_[:, 0] - EPI_IGP[0]) * km_lon(EPI_IGP[1]), (t_[:, 1] - EPI_IGP[1]) * KM_LAT, az)
+        i = np.flatnonzero(np.sign(t[:-1]) != np.sign(t[1:]))
+        c = [s[k] - t[k] * (s[k + 1] - s[k]) / (t[k + 1] - t[k]) for k in i]
+        c = [x for x in c if abs(x) <= SEMILARGO_PERFIL_KM]
+        if c:
+            sal += [(cod, float(x), True, 0.0) for x in c]
+        else:
+            k = int(np.argmin(np.abs(t)))
+            if abs(t[k]) <= VENTANA_KM and abs(s[k]) <= SEMILARGO_PERFIL_KM:
+                sal.append((cod, float(s[k]), False, float(abs(t[k]))))
+    return sorted(sal, key=lambda q: q[1])
 
+
+def secciones():
+    """Figura de las secciones: fila superior, desplazamiento vertical; fila inferior, Este-Oeste; una columna por perfil.
+    Sin topografía."""
+    color = {"AR-43-d": "firebrick", "AR-43-h": COLOR_FALLA["AR-43-h"]}
+    filas_ = [("vertical", "#1c5cab", "Vertical (mm)", (-18.0, 5.0)), ("este_oeste", "#00836b", "Este-Oeste (mm)", (-6.0, 5.0))]
+    altos = [y1 - y0 for _, _, _, (y0, y1) in filas_]        # alto proporcional al rango: los mismos mm por cm en las dos filas
+    fig, ax = plt.subplots(2, 2, figsize=(7.6, 6.0), sharex=True, sharey="row",
+                           gridspec_kw=dict(height_ratios=altos, hspace=0.20, wspace=0.10))
+    curvas = []
+    for j, (p, az) in enumerate(AZ_PERFILES.items()):
+        c = promediar_perfil(az, PASO_SECCION_KM); c.insert(0, "perfil", p); curvas.append(c)
+        trazas_ = cruces(az)
+        for cod, x, cruza, dist in trazas_:
+            print(f"  {p}-{p}': {cod} a {x:+.1f} km" + ("" if cruza else f" (no cruza: termina a {dist:.1f} km del perfil)"))
+        for i, (n_, col, et, lim) in enumerate(filas_):
+            a = ax[i, j]
+            m_, d_ = c[f"{n_}_media_mm"], c[f"{n_}_std_mm"]
+            assert (m_ - d_).min() > lim[0] and (m_ + d_).max() < lim[1], "la banda se sale del eje"
+            a.axhline(0, color="0.35", lw=0.8, zorder=1)
+            for cod, x, _, _ in trazas_:
+                a.axvline(x, color=color[cod], lw=1.4, zorder=1.5)
+            a.fill_between(c.distancia_km, m_ - d_, m_ + d_, color=col, alpha=0.18, lw=0, zorder=2)
+            a.plot(c.distancia_km, m_, color=col, lw=2, zorder=4)
+            a.plot(0, 0, marker="*", ms=12, mfc="gold", mec="k", ls="", zorder=6)
+            a.set_title(f"({'abcd'[2 * i + j]})" + (f" Perfil {p}–{p}′ (azimut {az:.0f}°),\nperpendicular a la falla {dict(A='AR-43-d', B='AR-43-h')[p]}"
+                                                    if i == 0 else f" Perfil {p}–{p}′"), fontsize=9.5)
+            for x, t_, ha in ((0.02, p, "left"), (0.98, f"{p}′", "right")):
+                a.text(x, 0.04, t_, transform=a.transAxes, ha=ha, va="bottom", fontsize=9.5, fontweight="bold", zorder=8,
+                       bbox=dict(boxstyle="round,pad=0.2", fc="white", ec="k", lw=0.6))
+            a.set_xlim(-SEMILARGO_PERFIL_KM, SEMILARGO_PERFIL_KM); a.set_xticks(range(-10, 11, 5))
+            a.set_ylim(*lim); a.set_yticks(range(-15 if i == 0 else -5, 6, 5))
+            a.grid(True, ls=":", lw=0.5, alpha=0.6); a.tick_params(labelsize=9)
+            for q in ("top", "right"): a.spines[q].set_visible(False)
+            if j == 0: a.set_ylabel(et)
+        ax[1, j].set_xlabel("Distancia al epicentro del IGP (km)")
+    fig.align_ylabels(ax[:, 0])
+    pd.concat(curvas, ignore_index=True).to_csv(SALIDA / "secciones_2p5d.csv", index=False, float_format="%.2f", encoding="utf-8-sig")
+    h = [Line2D([], [], marker="*", ms=11, mfc="gold", mec="k", ls="", label="Epicentro IGP"),
+         Line2D([], [], color="firebrick", lw=1.6, label="Falla Colihuire–Huatajcucho (AR-43-d)"),
+         Line2D([], [], color=COLOR_FALLA["AR-43-h"], lw=1.6, label="AR-43-h Hualca Hualca–Jatun Rumi")]
+    fig.legend(handles=h, loc="upper center", bbox_to_anchor=(0.51, 0.03), ncol=3, fontsize=8.5, borderpad=0.5, columnspacing=1.2, handletextpad=0.5)
+    for ext in ("png", "pdf"):
+        fig.savefig(SALIDA / f"secciones_2p5d.{ext}", dpi=DPI, bbox_inches="tight")
+    plt.close(fig)
+
+
+secciones()
+
+# %%
 
 def dibujar_caracteristicas(ax, leyenda=True):
     """Mismos elementos y símbolos que la Figura 1 (leyenda, escala, norte y mapa de ubicación)."""
@@ -419,11 +478,12 @@ def dibujar_caracteristicas(ax, leyenda=True):
         off, ha = OFFS[nombre]
         ax.annotate(nombre, (lo, la), xytext=off, textcoords="offset points", ha=ha, fontsize=6.8, fontweight="bold",
                     zorder=6, bbox=dict(boxstyle="round,pad=0.1", fc="white", ec="none", alpha=0.7))
-    ax.plot([EXTREMO_A[0], EXTREMO_B[0]], [EXTREMO_A[1], EXTREMO_B[1]], color="k", lw=1.6, ls="--", zorder=6,
-            path_effects=[pe.withStroke(linewidth=3.2, foreground="w")])
-    for txt, (xx, yy) in (( "A", EXTREMO_A), ("A′", EXTREMO_B)):
-        ax.text(xx, yy, txt, ha="center", va="center", fontsize=8, fontweight="bold", zorder=9,
-                bbox=dict(boxstyle="round,pad=0.15", fc="white", ec="k", lw=0.6))
+    for p, (e0, e1) in EXTREMOS.items():
+        ax.plot([e0[0], e1[0]], [e0[1], e1[1]], color="k", lw=1.6, ls="--", zorder=6,
+                path_effects=[pe.withStroke(linewidth=3.2, foreground="w")])
+        for txt, (xx, yy) in ((p, e0), (f"{p}′", e1)):
+            ax.text(xx, yy, txt, ha="center", va="center", fontsize=8, fontweight="bold", zorder=9,
+                    bbox=dict(boxstyle="round,pad=0.15", fc="white", ec="k", lw=0.6))
     ax.plot(*EPI_IGP, marker="*", ms=15, mfc="gold", mec="k", ls="", zorder=7)
     ax.plot(*EPI_USGS, marker="*", ms=12, mfc="deepskyblue", mec="k", ls="", zorder=7)
     ax.plot(*CENTROIDE_USGS, marker="D", ms=5.5, mfc="deepskyblue", mec="k", ls="", zorder=8)
@@ -462,11 +522,11 @@ def dibujar_caracteristicas(ax, leyenda=True):
          Line2D([], [], color=COLOR_FALLA["AR-43-h"], lw=1.6, label="AR-43-h Hualca Hualca–Jatun Rumi"),
          Line2D([], [], color=COLOR_FALLA["AR-43-g"], lw=1.6, label="AR-43-g Pungo–Hornillo"),
          Line2D([], [], color="darkorange", lw=1.6, ls=(0, (4, 2)), label="Traza sin código (INGEMMET)"),
-         Line2D([], [], color="k", lw=1.6, ls="--", label=("Perfil A–A′ (20 km)" if EXTENT[1] - EXTENT[0] < 1.0 else "Perfil A–A′ perpendicular a la falla (20 km)")),
+         Line2D([], [], color="k", lw=1.6, ls="--", label=("Perfiles (20 km)" if EXTENT[1] - EXTENT[0] < 1.0 else "Perfiles A–A′ y B–B′, perpendiculares a las fallas (20 km)")),
          Line2D([], [], marker="^", ms=7, mfc="saddlebrown", mec="k", ls="", label="Volcán"),
          Line2D([], [], marker="s", ms=4.5, mfc="w", mec="k", ls="", label="Poblado")]
     if EXTENT[1] - EXTENT[0] < 1.0:   # ventana acercada: una sola leyenda por figura, debajo del panel (b)
-        h.insert(3, h.pop(7))            # perfil A–A′ en la primera columna
+        h.insert(3, h.pop(7))            # perfiles en la primera columna
         if leyenda:
             lg = ax.legend(handles=h, loc="upper center", bbox_to_anchor=(0.55, -0.10), fontsize=9, ncol=3, borderpad=0.5,
                            labelspacing=0.4, columnspacing=1.2, handletextpad=0.5)
@@ -487,14 +547,11 @@ def mapa(nombre, sufijo=""):
     im = ax.imshow(np.ma.masked_invalid(u), extent=(b.left, b.right, b.bottom, b.top), origin="upper",
                    cmap=CMAP, vmin=-lim, vmax=lim, interpolation="nearest", alpha=ALPHA_LOS, zorder=1)
     dibujar_caracteristicas(ax, leyenda=nombre == "este_oeste" or not sufijo)
-    cb = fig.colorbar(im, ax=ax, fraction=0.04, pad=0.02, extend="both")
+    cb = fig.colorbar(im, ax=ax, fraction=0.04, pad=0.02)   # rectangular, sin puntas (el recorte se indica en el pie)
     cb.set_label(c["etiqueta"])
     ax.text(0.985, 0.985, f"Sentinel-1A, 2023 | Descomposición 2.5D\n{c['titulo']}\nAscendente: 18 de mayo–11 de junio\nDescendente: 24 de mayo–17 de junio\n"
             "Sin GACOS; referido a la zona estable", transform=ax.transAxes, ha="right", va="top", fontsize=7, zorder=9,
             bbox=dict(boxstyle="round,pad=0.3", fc="white", ec="k", alpha=0.92))
-    zoom = EXTENT[1] - EXTENT[0] < 1.0     # en el mapa completo la leyenda ocupa la esquina superior izquierda
-    simbolo_los(ax, [LOS["A"]["alpha"], LOS["D"]["alpha"]], [LOS["A"]["nombre"], LOS["D"]["nombre"]],
-                loc="upper left" if zoom else "center left", L=36 if zoom else 28, fs=9.5 if zoom else 7)
     ax.set_xlim(EXTENT[0], EXTENT[1]); ax.set_ylim(EXTENT[2], EXTENT[3])
     ax.set_aspect(1 / np.cos(np.radians(0.5 * (EXTENT[2] + EXTENT[3]))))
     ax.set_xlabel("Longitud (°)"); ax.set_ylabel("Latitud (°)")

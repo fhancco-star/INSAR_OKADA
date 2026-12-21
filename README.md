@@ -21,11 +21,16 @@ figuras/
 desplazamiento/
   mapas_los_sin_gacos.py      Mapas LOS ascendente y descendente (sin GACOS) y tablas estadisticas
 descomposicion/
-  descomposicion_2p5d.py      Descomposicion 2.5D (vertical y Este-Oeste), perfil A-A' y tablas
+  descomposicion_2p5d.py      Descomposicion 2.5D (vertical y Este-Oeste), perfiles A-A' y B-B', secciones y tablas
+  este_oeste_control.py       Componente Este-Oeste con sismo, sin sismo (pares de control) y según el modelo (Figura 7 del artículo);
+                              ejecutar después de pares_control/pares_control.py
 okada_pyrocko/
   inversion_okada_pyrocko.py  Inversion conjunta asc+desc con el modelo de Okada (pyrocko)
   inversion_covarianza.py     La misma inversión con la covarianza espacial completa del ruido (resultado principal del artículo),
-                              incertidumbres y pruebas nulas; ejecutar después de pares_control/covarianza_ruido.py
+                              incertidumbres, pruebas nulas y BIC; ejecutar después de pares_control/covarianza_ruido.py.
+                              Escenarios del artículo: rumbos N115° (falla Colihuire–Huatajcucho) y N131°
+                              (falla Hualca Hualca–Jatun Rumi), con la Figura 8 y la
+                              comprobación con un plano de 5.2 × 5.0 km (tamaño de Wells y Coppersmith)
   consistencia_detectabilidad.py  Ajuste con una sola geometría y modelos directos por profundidad (Secciones 3.7, 4.5 y 4.6);
                               ejecutar después de la anterior y de pares_control/prueba_nula.py
 correccion_troposferica/
@@ -72,6 +77,7 @@ fragmentos `.tex`) en una subcarpeta `salida/` junto al script. Leen los GeoJSON
 |---|---|
 | `desplazamiento/mapas_los_sin_gacos.py` | `numpy pandas rasterio matplotlib` |
 | `descomposicion/descomposicion_2p5d.py` | `numpy pandas rasterio matplotlib` |
+| `descomposicion/este_oeste_control.py` | `numpy scipy matplotlib` (lee `pares_control/salida/bloques_control.npz`, que escribe `pares_control.py`) |
 | `okada_pyrocko/inversion_okada_pyrocko.py` | además `scipy` y `pyrocko` (la inversión con multiarranque tarda varios minutos) |
 | `okada_pyrocko/inversion_covarianza.py` | los mismos que el anterior (la primera vez lee los productos InSAR); tarda cerca de una hora y usa hasta 8 GB de memoria |
 | `okada_pyrocko/consistencia_detectabilidad.py` | los mismos que el anterior; dibuja también el mapa de consistencia y la gráfica de detectabilidad según la profundidad (`python consistencia_detectabilidad.py figura` las rehace sin repetir los ajustes) |
@@ -126,6 +132,9 @@ se publican; para reproducir los resultados hay que procesar esos pares con los 
 - **Pares de control:** la esclava de cada par de control es la maestra de su par cosísmico, así que comparten la
   atmósfera de esa fecha con signo opuesto; no son medidas independientes. Las ventanas de `prueba_nula.py` se
   solapan y sus porcentajes no son valores p.
+- **Relleno en el LOS ascendente:** el producto de SNAP tiene al este una franja de unos 6-7 km con un valor constante y
+  coherencia 0. No es una medición: `mapas_los_sin_gacos.py`, `descomposicion_2p5d.py` y `rangos_lobulos.py` descartan los píxeles
+  sin coherencia, y la cobertura de la Figura 1 tampoco los incluye.
 - **Trazas de fallas:** digitalizadas a mano del Mapa Neotectónico de la Región Arequipa
   (INGEMMET, 2015), con una precisión aproximada de 1 km. El tipo de cada falla se lee de los
   símbolos de la leyenda del mapa y debe confirmarse con la fuente original.

@@ -124,7 +124,8 @@ def a_malla(ruta):
 t = ref["t"]; h, wd = ref["sh"]; lon, lat = np.meshgrid(t.c + t.a * (np.arange(wd) + .5), t.f + t.e * (np.arange(h) + .5))
 E, N = (lon - EPI[0]) * KL, (lat - EPI[1]) * KN; r = np.hypot(E, N); L = {}
 for k, (fl, fc, th, al) in LOS.items():
-    a = a_malla(fl) * 1000; c = a_malla(fc); e = np.isfinite(a) & np.isfinite(c) & (c > .6) & (r > 15); L[k] = a - np.median(a[e])
+    a = a_malla(fl) * 1000; c = a_malla(fc); a[~(np.isfinite(c) & (c > 0))] = np.nan   # sin coherencia: relleno de SNAP
+    e = np.isfinite(a) & np.isfinite(c) & (c > .6) & (r > 15); L[k] = a - np.median(a[e])
     print(f"\n2.5D: mediana zona estable {k} = {np.median(a[e]):.2f} mm")
 vl = lambda th, al: (-math.sin(math.radians(th)) * math.cos(math.radians(al)), math.cos(math.radians(th)))
 Mi = np.linalg.inv(np.array([vl(*LOS["A"][2:]), vl(*LOS["D"][2:])])); ok = np.isfinite(L["A"]) & np.isfinite(L["D"])

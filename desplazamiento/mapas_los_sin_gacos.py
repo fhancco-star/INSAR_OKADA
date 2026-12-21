@@ -77,7 +77,7 @@ NODATA_EXTRA = [0.0]          # SNAP escribe 0.0 fuera de la escena
 
 EXTENT = (-72.47, -71.07, -16.11, -15.02)   # mapa común a ambas geometrías (lon_min, lon_max, lat_min, lat_max)
 PERCENTIL_COLOR = (2, 98)     # la escala de color recorta en estos percentiles (cada mapa la suya)
-CMAP = "turbo"               # arcoíris (decisión del usuario, 20 dic 2026; se probó viridis)
+CMAP = "turbo"               # arcoíris
 BORDE_PX = 20                 # píxeles que se recortan en el borde de la franja (solo en el dibujo): quita el borde espurio de SNAP (~15 px en el borde sur del ascendente)
 
 # Zona estable (la misma de la Sección 3.3 del artículo) y zona epicentral para las estadísticas
@@ -94,7 +94,7 @@ VOLCANES = [("Hualca Hualca", -71.872, -15.725), ("Sabancaya", -71.857, -15.787)
 COLOR_FALLA = {"AR-43-h": "#7b2cbf", "AR-43-g": "darkorange"}
 TRAZA_AR43D = AREA / "falla_AR43d_colihuire_huatajcucho.geojson"
 FALLAS_CERCANAS = AREA / "fallas_cercanas_epicentro.geojson"
-ALPHA_LOS = 0.85              # opacidad del LOS sobre el relieve sombreado (decisión del usuario, 21 dic 2026; antes 0.65)
+ALPHA_LOS = 0.85              # opacidad del LOS sobre el relieve sombreado
 PAISES = AREA / "naturalearth" / "ne_50m_admin_0_countries.geojson"
 
 # %%
@@ -160,6 +160,7 @@ for nombre, d in PRODUCTOS.items():
     los, ref = leer(d["los"])
     los *= FACTOR_A_MM
     coh = a_malla(d["coh"], ref)
+    los[~(np.isfinite(coh) & (coh > 0))] = np.nan      # sin coherencia: relleno de SNAP (franja oriental de ~6-7 km del ascendente)
     lon, lat = malla_lonlat(ref)
     r_epi = dist_km(lon, lat, EPI_IGP)
     valido = np.isfinite(los)
@@ -388,7 +389,7 @@ def mapa(nombre, relativo=False, sufijo=""):
     im = ax.imshow(np.ma.masked_invalid(a), extent=(b.left, b.right, b.bottom, b.top), origin="upper",
                    cmap=CMAP, vmin=lo, vmax=hi, interpolation="nearest", alpha=ALPHA_LOS, zorder=1)
     dibujar_caracteristicas(ax, leyenda=nombre == "Descendente" or not sufijo)
-    cb = fig.colorbar(im, ax=ax, fraction=0.04, pad=0.02, extend="both")
+    cb = fig.colorbar(im, ax=ax, fraction=0.04, pad=0.02)   # rectangular, sin puntas (el recorte se indica en el pie)
     cb.set_label("Desplazamiento LOS (mm)" + (", relativo a la zona estable" if relativo else ""))
     ax.text(0.985, 0.985, f"Sentinel-1A | {nombre}\nMaestra: {p['maestra']}\nEsclava: {p['esclava']}\nSin corrección GACOS",
             transform=ax.transAxes, ha="right", va="top", fontsize=7.5, zorder=9,

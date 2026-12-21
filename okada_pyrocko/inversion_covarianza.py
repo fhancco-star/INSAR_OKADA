@@ -9,17 +9,21 @@
 # ajuste final con los bloques de ~0.45 km del artículo. El deslizamiento y las rampas se resuelven linealmente en cada evaluación.
 # Incertidumbre (C30): muestreo de conjunto (stretch move; Goodman y Weare, 2010) con temperaturas en paralelo, para poder pasar de una
 # solución a otra, y distribuciones previas uniformes dentro de los límites; dos corridas independientes por escenario.
+# Escenarios del artículo: N115 (AR-43-d Colihuire-Huatajcucho, principal) y N131 (AR-43-h Hualca Hualca-Jatun Rumi), los dos con buzamiento
+# hacia el suroeste. Solo en los CSV: N295 y N311 (los mismos rumbos con buzamiento contrario), N165 (supuesto anterior) y rumbo libre.
+# N115_WC y N131_WC: los dos escenarios con el tamaño de plano de Wells y Coppersmith (1994).
 # Pruebas nulas, sobre una biblioteca de fuentes N115: (a) ruido sintético sin fuente con la covarianza supuesta; (b) ruido real: pares de
 # control y ventanas del par cosísmico a más de 30 km del epicentro, con los dos signos.
 # Salidas (en la subcarpeta salida/): covarianza_inversion.csv, covarianza_nula.csv, covarianza_muestreo.csv, covarianza_muestras.npz, covarianza_modos.csv, covarianza_nula_real.csv,
-#   okada_covarianza_N115.{png,pdf} (Figura 6 del artículo)
+#   covarianza_nula_cerca.csv, covarianza_bic.csv, covarianza_lobulo.csv,
+#   okada_covarianza_escenarios.{png,pdf} (Figura 8 del artículo)
 # Ejecutar tras inversion_okada_pyrocko.py y pares_control/{pares_control,covarianza_ruido}.py; antes de consistencia_detectabilidad.py.
-# Uso: python inversion_covarianza.py [ajustes | figura | reales | muestreo | prueba]   (sin argumento: las cuatro primeras)
+# Uso: python inversion_covarianza.py [ajustes | bic | figura | reales | muestreo | prueba]   (sin argumento: las cuatro primeras)
 
 # %%
 import os
 for _v in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"): os.environ[_v] = "1"
-import sys, math, time
+import sys, math, time, json
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
 import numpy as np
@@ -34,8 +38,14 @@ COV = CONTROL / "covarianza_ruido_detalle.csv"
 LIMITES = {"N165": [(-10, 10), (-10, 10), (0.1, 8), (165, 165), (45, 65), (3, 27), (1, 12)], **LIM}
 LIMITES["libre_S"] = [*LIM["libre"][:3], (0, 180), *LIM["libre"][4:]]      # buzamiento hacia el sur
 LIMITES["libre_N"] = [*LIM["libre"][:3], (180, 360), *LIM["libre"][4:]]    # buzamiento hacia el norte
+LIMITES["N131"] = [*LIM["N115"][:3], (131, 131), *LIM["N115"][4:]]         # rumbo de la AR-43-h, buzamiento hacia el SO
+LIMITES["N295"] = [*LIM["N115"][:3], (295, 295), *LIM["N115"][4:]]         # los mismos rumbos con buzamiento contrario (sensibilidad):
+LIMITES["N311"] = [*LIM["N115"][:3], (311, 311), *LIM["N115"][4:]]         # el mapa no indica hacia dónde buza la AR-43-h
+L_WC, W_WC = 10 ** (-2.44 + .59 * 5.35), 10 ** (-1.01 + .32 * 5.35)       # 5.2 y 5.0 km: Wells y Coppersmith (1994), todos los tipos, Mw 5.35
+for _e in ("N115", "N131"): LIMITES[_e + "_WC"] = [*LIMITES[_e][:5], (L_WC, L_WC), (W_WC, W_WC)]      # comprobación: tamaño del plano fijo
 BASE = {"N165": (7, 10)}
-ARRANQUES = {"N165": 40, "N115": 40, "libre": 120}
+FALLAS = CARPETA.parent / "figuras" / "datos"      # trazas digitalizadas de INGEMMET (2015)
+ARRANQUES = {"N165": 40, "N115": 40, "N131": 40, "N295": 40, "N311": 40, "N115_WC": 40, "N131_WC": 40, "libre": 120}
 SLIP_MAX = 3.0
 CASOS = {"diagonal": None, "C30": ("cosísmico", 30, 30), "C20": ("cosísmico", 20, 20), "C40": ("cosísmico", 40, 40), "control": ("control", 40, 30)}
 
@@ -167,15 +177,19 @@ def ventana(tipo, c0, c1):
     return out
 
 
-def tarea_real(tipo, caso, c0, c1, n_fuentes=3000):
-    """Mayor mejora de chi2 de la biblioteca N115 en una ventana de datos reales, con hundimiento (+) y con el signo invertido (-)."""
+def tarea_real(tipo, caso, c0, c1, n_fuentes=3000, cerca=None):
+    """Mayor mejora de chi2 de la biblioteca N115 en una ventana de datos reales, con hundimiento (+) y con el signo invertido (-), y posición
+    de la fuente que la da (km al este y al norte del epicentro del IGP). cerca = (E, N, radio): solo fuentes con el centro en ese círculo."""
     P = Problema(caso, True, ventana(tipo, c0, c1)); lim = np.array(LIMITES["N115"], float); rng = np.random.default_rng(SEMILLA + 77)
     M = lim[:, 0] + rng.random((n_fuentes, 7)) * (lim[:, 1] - lim[:, 0]); r = []
+    if cerca:
+        q, w = cerca[2] * np.sqrt(rng.random(n_fuentes)), 2 * np.pi * rng.random(n_fuentes); M[:, 0], M[:, 1] = cerca[0] - c0 + q * np.sin(w), cerca[1] - c1 + q * np.cos(w)
     for i in range(0, n_fuentes, 100):
         U = P.unitarios(M[i:i + 100]); r.append((P.d @ U) / np.sqrt(np.einsum("ij,ij->j", U, U)))
     r = np.concatenate(r)
     return "real", dict(par=tipo, covarianza=caso, E0=c0, N0=c1, nA=P.g["A"]["n"], nD=P.g["D"]["n"], chi2_red_rampa=P.chi2_rampa / P.d.size,
-                        dchi2_hundimiento=max(r.max(), 0) ** 2, dchi2_levantamiento=max(-r.min(), 0) ** 2)
+                        dchi2_hundimiento=max(r.max(), 0) ** 2, dchi2_levantamiento=max(-r.min(), 0) ** 2,
+                        E_hund=c0 + M[r.argmax(), 0], N_hund=c1 + M[r.argmax(), 1], E_lev=c0 + M[r.argmin(), 0], N_lev=c1 + M[r.argmin(), 1])
 
 
 def tarea_nula(caso, pesos, n_fuentes, n_ruido):
@@ -214,49 +228,65 @@ def prueba():
     print("ms/evaluación fina", round((time.time() - t) * 100, 1)); print("chi2 rampa / n: gruesa", P.chi2_rampa / P.d.size, "fina", F.chi2_rampa / F.d.size)
 
 
-VENTANA_FIG = (-71.9, -71.6, -15.95, -15.65)   # lon mín, lon máx, lat mín, lat máx de la figura (la inversión usa todos los datos)
-
-
 def norte_y_escala(ax, km, lat, loc_norte="upper right", loc_escala="lower right", tam=8):
-    """Flecha del norte y barra de escala, con marco, en un panel con ejes en longitud/latitud (el norte es hacia arriba)."""
+    """Flecha del norte y barra de escala de dos tramos (km en total, como la de la Figura 5), en un panel en longitud/latitud con los límites ya fijados."""
     from matplotlib.offsetbox import AnchoredOffsetbox, DrawingArea, TextArea, VPacker
-    from matplotlib.patches import FancyArrow
-    from mpl_toolkits.axes_grid1.anchored_artists import AnchoredSizeBar
+    from matplotlib.patches import FancyArrow, Rectangle
     da = DrawingArea(tam + 2, 1.8 * tam, 0, 0)
     da.add_artist(FancyArrow((tam + 2) / 2, 0, 0, 1.8 * tam, width=0.15 * tam, head_width=0.75 * tam, head_length=0.75 * tam,
                              length_includes_head=True, color="k"))
     caja = VPacker(children=[TextArea("N", textprops=dict(fontsize=tam, fontweight="bold")), da], align="center", pad=0, sep=1)
     ax.add_artist(AnchoredOffsetbox(loc=loc_norte, child=caja, pad=0.3, borderpad=0.5, frameon=True))
-    ax.add_artist(AnchoredSizeBar(ax.transData, km / (111.32 * math.cos(math.radians(lat))), f"{km:g} km", loc_escala, pad=0.35,
-                                  borderpad=0.5, sep=3, size_vertical=0.002, frameon=True, fontproperties={"size": tam}))
+    ax.apply_aspect(); x0, x1 = ax.get_xlim(); y0, y1 = ax.get_ylim(); caja_ax = ax.get_window_extent(); pt = (y1 - y0) / (caja_ax.height * 72 / ax.figure.dpi)   # grados por punto
+    lx = km / 2 / (111.32 * math.cos(math.radians(lat))); xe = x0 + .05 * (x1 - x0) if "left" in loc_escala else x1 - .075 * (x1 - x0) - 2 * lx
+    ye, alto = y0 + .035 * (y1 - y0), .62 * tam * pt
+    for i, c in enumerate("kw"): ax.add_patch(Rectangle((xe + i * lx, ye), lx, alto, fc=c, ec="k", lw=.1 * tam, zorder=8))
+    for i, t in enumerate(("0", f"{km / 2:g}", f"{km:g} km")):
+        ax.text(xe + i * lx, ye + alto + .32 * tam * pt, t, ha="center", va="bottom", fontsize=tam, zorder=8, bbox=dict(boxstyle="round,pad=0.05", fc="white", ec="none", alpha=.7))
 
 
-def figura(caso="C30", esc="N115", ventana=VENTANA_FIG):
-    """Observado, modelo (con rampa) y residual de la solución de covarianza_inversion.csv, en longitud/latitud."""
+def figura(caso="C30", ventana=(-71.845, -71.672, -15.845, -15.731)):
+    """Figura 8: observado, modelo (con rampa) y residual de los dos escenarios del artículo, (a) N115 y (b) N131, con la traza de cada falla."""
     import matplotlib; matplotlib.use("Agg"); import matplotlib.pyplot as plt
-    from matplotlib.patches import Polygon
-    T = pd.read_csv(SALIDA / "covarianza_inversion.csv", encoding="utf-8-sig"); q = T[(T.caso == caso) & (T.escenario == esc)].iloc[0]; p = q[NOMBRES].to_numpy(float)
-    s, di = math.radians(p[3]), math.radians(p[4]); us = np.array([math.sin(s), math.cos(s)]); ud = np.array([math.cos(s), -math.sin(s)]); c = p[:2]
-    h = p[6] * math.cos(di); arr, aba = c - .5 * h * ud, c + .5 * h * ud; esq = np.array([arr - .5 * p[5] * us, arr + .5 * p[5] * us, aba + .5 * p[5] * us, aba - .5 * p[5] * us])
+    from matplotlib.patches import Polygon; from matplotlib.lines import Line2D
+    ESC = (("N115", "AR-43-d", "#c1121f", "Colihuire–Huatajcucho"), ("N131", "AR-43-h", "#7b2cbf", "Hualca Hualca–Jatun Rumi"))
+    T = pd.read_csv(SALIDA / "covarianza_inversion.csv", encoding="utf-8-sig"); T = T[T.caso == caso].set_index("escenario")
+    trazas = {e[1]: [] for e in ESC}
+    for f in ("falla_AR43d_colihuire_huatajcucho.geojson", "fallas_cercanas_epicentro.geojson"):
+        for q in json.loads((FALLAS / f).read_text("utf-8"))["features"]:
+            c, h = q["properties"].get("codigo"), q["geometry"]
+            if c in trazas: trazas[c] += [np.array(x)[:, :2] for x in (h["coordinates"] if h["type"] == "MultiLineString" else [h["coordinates"]])]
     lon0, lat0 = -71.75, -15.80; kl = 111.32 * math.cos(math.radians(lat0)); geo = lambda E, N: (lon0 + np.asarray(E) / kl, lat0 + np.asarray(N) / 110.54)
-    esq = np.column_stack(geo(esq[:, 0], esq[:, 1])); x0, x1, y0, y1 = ventana; tam = (0.47 * 3.2 * 72 / ((x1 - x0) * kl)) ** 2   # bloque de ~450 m
-    fig, axs = plt.subplots(2, 3, figsize=(11, 7.4), sharex=True, sharey=True)
-    for i, (k, nom) in enumerate((("A", "Ascendente"), ("D", "Descendente"))):
-        d, E, N, _ = datos(k); m = desplazamiento(p, -90.0, E, N, q.slip_m) @ vector_los(k); R = np.column_stack([np.ones_like(E), E, N])
-        m = m + R @ np.linalg.lstsq(R, d - m, rcond=None)[0]; lim = float(np.percentile(np.abs(d), 98)); lo, la = geo(E, N)
-        for j, (tit, v) in enumerate((("Observado", d), ("Modelo (con rampa)", m), ("Residual", d - m))):
-            ax = axs[i, j]; sc = ax.scatter(lo, la, c=v, s=tam, cmap="RdBu", vmin=-lim, vmax=lim, marker="s", linewidths=0)
-            ax.add_patch(Polygon(esq, closed=True, fill=False, ec="k", lw=1.0)); ax.plot(esq[:2, 0], esq[:2, 1], color="k", lw=2.2)
-            ax.plot(lon0, lat0, marker="*", ms=12, mfc="gold", mec="k", ls=""); ax.set_title(f"{nom}: {tit}", fontsize=9)
-            ax.set_xlim(x0, x1); ax.set_ylim(y0, y1); ax.set_aspect(1 / math.cos(math.radians(lat0))); ax.grid(ls=":", lw=.4, alpha=.6)
-            if i == 1: ax.set_xlabel("Longitud (°)")
-            if j == 0: ax.set_ylabel("Latitud (°)")
-        fig.colorbar(sc, ax=axs[i, :], fraction=.015, pad=.01, label="LOS (mm)")
-    for ax in axs.flat:
-        norte_y_escala(ax, 5, lat0)   # flecha del norte y barra de escala en cada panel
-    fig.suptitle(f"Inversión conjunta con la covarianza espacial del ruido: rumbo {p[3]:.0f}°, buzamiento {p[4]:.0f}°, longitud {p[5]:.1f} km, ancho {p[6]:.1f} km, deslizamiento {q.slip_m:.1f} m", fontsize=10)
-    for e in ("png", "pdf"): fig.savefig(SALIDA / f"okada_covarianza_{esc}.{e}", dpi=300, bbox_inches="tight")
-    plt.close(fig)
+    x0, x1, y0, y1 = ventana; lim = max(float(np.percentile(np.abs(datos(k)[0]), 98)) for k in "AD"); M = {}
+    with plt.rc_context({"font.size": 7.5, "axes.linewidth": .6, "xtick.major.width": .5, "ytick.major.width": .5, "xtick.major.size": 2.2, "ytick.major.size": 2.2}):
+        W, izq, der, dx, dy = 6.3, .74, .05, .07, .07; ax_w = (W - izq - der - 2 * dx) / 3; ax_h = ax_w * (y1 - y0) * 110.54 / ((x1 - x0) * kl)
+        H = 4 * ax_h + 2 * dy + .40 + .78 + .98; fig = plt.figure(figsize=(W, H)); arriba = H - .40
+        for b, (e, cod, col, nom) in enumerate(ESC):
+            y_b = arriba - b * (2 * ax_h + dy + .78); q = T.loc[e]; p = q[NOMBRES].to_numpy(float)
+            s, di = math.radians(p[3]), math.radians(p[4]); us = np.array([math.sin(s), math.cos(s)]); ud = np.array([math.cos(s), -math.sin(s)]); h = p[6] * math.cos(di)
+            u, v = p[:2] - .5 * h * ud, p[:2] + .5 * h * ud; esq = np.array([u - .5 * p[5] * us, u + .5 * p[5] * us, v + .5 * p[5] * us, v - .5 * p[5] * us]); esq = np.column_stack(geo(esq[:, 0], esq[:, 1]))
+            fig.text(izq / W, (y_b + .22) / H, f"({'ab'[b]}) Falla {nom}: rumbo {p[3]:.0f}°, buzamiento {p[4]:.0f}°", fontsize=8.6, fontweight="bold", va="bottom")
+            fig.add_artist(Line2D([izq / W, 1 - der / W], [(y_b + .19) / H] * 2, color=col, lw=1.2))
+            for i, (k, geom) in enumerate((("A", "Ascendente"), ("D", "Descendente"))):
+                d, E, N, _ = datos(k); R = np.column_stack([np.ones_like(E), E, N]); m = desplazamiento(p, -90.0, E, N, q.slip_m) @ vector_los(k); m = m + R @ np.linalg.lstsq(R, d - m, rcond=None)[0]
+                lo, la = geo(E, N); den = (lo > x0) & (lo < x1) & (la > y0) & (la < y1); M[e, k] = m[den]
+                for j, (tit, val) in enumerate((("Observado", d), ("Modelo (con rampa)", m), ("Residual", d - m))):
+                    ax = fig.add_axes([(izq + j * (ax_w + dx)) / W, (y_b - (i + 1) * ax_h - i * dy) / H, ax_w / W, ax_h / H]); ax.set_xlim(x0, x1); ax.set_ylim(y0, y1)
+                    sc = ax.scatter(lo[den], la[den], c=val[den], s=(0.47 / ((x1 - x0) * kl) * ax_w * 72 * 1.04) ** 2, cmap="RdBu", vmin=-lim, vmax=lim, marker="s", linewidths=0, rasterized=True)
+                    for t in trazas[cod]: ax.plot(t[:, 0], t[:, 1], color="w", lw=2.4); ax.plot(t[:, 0], t[:, 1], color=col, lw=1.3)
+                    if j: ax.add_patch(Polygon(esq, closed=True, fill=False, ec="w", lw=3, zorder=4)); ax.add_patch(Polygon(esq, closed=True, fill=False, ec="k", lw=1.1, zorder=4)); ax.plot(esq[:2, 0], esq[:2, 1], color="k", lw=2.4, zorder=4, solid_capstyle="butt")
+                    if j == 2: ax.text(.03, .955, f"RMS {q['rms_' + k]:.1f} mm", transform=ax.transAxes, fontsize=6.8, va="top", bbox=dict(boxstyle="round,pad=0.25", fc="w", ec="0.6", lw=.4))
+                    ax.plot(lon0, lat0, marker="*", ms=9, mfc="gold", mec="k", mew=.6, ls="", zorder=5); norte_y_escala(ax, 4, lat0, loc_escala="lower left", tam=5.5)
+                    ax.set_xticks([-71.82, -71.78, -71.74, -71.70]); ax.set_yticks([-15.82, -15.78, -15.74]); ax.xaxis.set_major_formatter("{x:.2f}"); ax.yaxis.set_major_formatter("{x:.2f}"); ax.tick_params(labelsize=6.5, pad=1.8, labelbottom=i == 1, labelleft=j == 0)
+                    if i == 0: ax.set_title(tit, fontsize=7.6, pad=2.5)
+                    if j == 0: ax.set_ylabel(f"{geom}\nLatitud (°)", fontsize=7.3, labelpad=2)
+                    if i == 1: ax.set_xlabel("Longitud (°)", fontsize=7.3, labelpad=1.5)
+        cb = fig.colorbar(sc, cax=fig.add_axes([.32, .53 / H, .45, .09 / H]), orientation="horizontal"); cb.ax.tick_params(labelsize=6.5, pad=1.5); cb.set_label("LOS (mm)", fontsize=7.2, labelpad=1)
+        fig.legend(handles=[Line2D([], [], marker="*", ms=8, mfc="gold", mec="k", mew=.6, ls="", label="Epicentro IGP"), Line2D([], [], marker="s", ms=5, mfc="w", mec="k", ls="", label="Plano ajustado")]
+                   + [Line2D([], [], color=c, lw=1.4, label=f"Falla {n}") for _, _, c, n in ESC], loc="lower center", ncol=4, fontsize=6.8, frameon=False, bbox_to_anchor=(.545, -.004), handletextpad=.5, columnspacing=1.4)
+        for x in ("png", "pdf"): fig.savefig(SALIDA / f"okada_covarianza_escenarios.{x}", dpi=350)
+        plt.close(fig)
+    print(f"escala +-{lim:.1f} mm; diferencia máxima entre los dos modelos en la ventana (mm):", {k: round(float(np.abs(M["N115", k] - M["N131", k]).max()), 2) for k in "AD"}, "| ventana km:", round((x1 - x0) * kl, 1), round((y1 - y0) * 110.54, 1), "| fig cm", round(W * 2.54, 1), round(H * 2.54, 1), "panel", round(ax_w, 2), round(ax_h, 2))
 
 
 def correr(T, n=4):
@@ -271,15 +301,37 @@ def guardar(df, nombre, orden):
     df = df.sort_values(orden); df.to_csv(SALIDA / nombre, index=False, float_format="%.5g", encoding="utf-8-sig"); print(df.round(3).T.to_string() if len(df.columns) > 12 else df.round(3).to_string(), flush=True)
 
 
+def lobulos(M0=1.35e17, rumbo=115., buz=40.):
+    """Subsidencia máxima (mm) y diámetro equivalente (km) del área con más de la mitad de ella, según la profundidad y el tamaño del plano."""
+    g = np.arange(-20, 20.01, .1); E, N = np.meshgrid(g, g); filas = []
+    for z in (3., 5., 7.2, 11.):
+        for L, W in ((1.03, 1.37), (L_WC, W_WC)):
+            p = (0, 0, z - .5 * W * math.sin(math.radians(buz)), rumbo, buz, L, W); u = -desplazamiento(p, -90., E, N, M0 / (MU * L * W * 1e6))[:, 2]
+            filas.append(dict(z_centroide=z, L=L, W=W, subsidencia_mm=u.max(), diametro_km=2 * math.sqrt((u > .5 * u.max()).sum() * .01 / math.pi)))
+    guardar(pd.DataFrame(filas), "covarianza_lobulo.csv", ["z_centroide", "L"])
+
+
+def bic():
+    """Criterio de información bayesiano (Schwarz, 1978) de los escenarios de covarianza_inversion.csv: chi2 + k ln(n), con la misma C_d para todos.
+    k = parámetros libres del plano + deslizamiento + 6 de las rampas. Supone que C_d describe bien el ruido, y el ruido real se aparta de ella."""
+    n = sum(datos(k)[0].size for k in "AD"); T = pd.read_csv(SALIDA / "covarianza_inversion.csv", encoding="utf-8-sig"); filas = []
+    for c, q in T[T.caso != "diagonal"].groupby("caso"):
+        d = {"rampas": (6, 0.0), **{r.escenario: (7 + sum(a < b for a, b in LIMITES[r.escenario]), r.dchi2) for r in q.itertuples()}}
+        B = {e: k * math.log(n) - v for e, (k, v) in d.items()}
+        filas += [dict(caso=c, escenario=e, n_datos=n, n_parametros=k, dchi2=v, dBIC_N115=B[e] - B["N115"], dBIC_minimo=B[e] - min(B.values())) for e, (k, v) in d.items()]
+    guardar(pd.DataFrame(filas), "covarianza_bic.csv", ["caso", "dBIC_minimo"])
+
+
 if __name__ == "__main__":
     for r, s in ((COV, "covarianza_ruido.py"), (CONTROL / "bloques_control.npz", "pares_control.py")):
         if not r.exists(): raise SystemExit(f"Falta {r.name}: ejecute antes pares_control/{s}")
     preparar(); que = sys.argv[1:] or ["ajustes", "figura", "reales", "muestreo"]
     if "prueba" in que: prueba()
     if "ajustes" in que:
-        R = correr([(tarea_ajuste, c, e, ARRANQUES[e]) for e in ("libre", "N115", "N165") for c in CASOS]
+        R = correr([(tarea_ajuste, c, e, ARRANQUES[e]) for e in ("libre", "N115", "N131", "N165") for c in CASOS] + [(tarea_ajuste, "C30", e, ARRANQUES[e]) for e in ("N295", "N311", "N115_WC", "N131_WC")]
                    + [(tarea_nula, "C30", "C30", 4000, 2000), (tarea_nula, "C30", "diagonal", 4000, 2000), (tarea_nula, "control", "control", 4000, 2000)])
         guardar(pd.DataFrame(R["ajuste"]), "covarianza_inversion.csv", ["escenario", "caso"]); guardar(pd.DataFrame(R["nula"]), "covarianza_nula.csv", ["ruido", "pesos"])
+    if "ajustes" in que or "bic" in que: bic(); lobulos()
     if "figura" in que: figura()
     if "reales" in que:
         T = []; ref = ventana("cosísmico", 0, 0)
@@ -291,13 +343,16 @@ if __name__ == "__main__":
                     if all(v[k][0].size >= .5 * ref[k][0].size for k in "AD"): T.append((tarea_real, tipo, caso, a, b))
         print("ventanas reales:", len(T), flush=True); R = correr(T)
         guardar(pd.DataFrame(R["real"]), "covarianza_nula_real.csv", ["par", "E0", "N0"])
+        J = pd.read_csv(SALIDA / "covarianza_inversion.csv", encoding="utf-8-sig"); q = J[(J.caso == "C30") & (J.escenario == "N115")].iloc[0]   # a <3 km de la fuente ajustada
+        R = correr([(tarea_real, t_, "control", 0, 0, 3000, (float(q.dE), float(q.dN), 3.0)) for t_ in ("control", "cosísmico")])
+        guardar(pd.DataFrame(R["real"]), "covarianza_nula_cerca.csv", ["par"])
     if "muestreo" in que:
-        R = correr([(tarea_muestreo, "C30", e, c, 2000) for e in ("libre", "N115") for c in (1, 2)] + [(tarea_ajuste, "C30", e, 60) for e in ("libre_S", "libre_N")])
+        R = correr([(tarea_muestreo, "C30", e, c, 2000) for e in ("libre", "N115", "N131") for c in (1, 2)] + [(tarea_ajuste, "C30", e, 60) for e in ("libre_S", "libre_N")])
         guardar(pd.DataFrame(R["ajuste"]), "covarianza_modos.csv", ["escenario"])
         M = {f"{e}_{c}": x for e, c, x, _ in R["muestras"]}; L = {f"{e}_{c}": v for e, c, _, v in R["muestras"]}
         np.savez_compressed(SALIDA / "covarianza_muestras.npz", **{k: x.astype("float32") for k, x in M.items()}, **{"ll_" + k: x.astype("float32") for k, x in L.items()})
         filas = []
-        for e in ("N115", "libre"):
+        for e in ("N115", "N131", "libre"):
             for nom, X in (("1", M[f"{e}_1"]), ("2", M[f"{e}_2"]), ("1+2", np.concatenate([M[f"{e}_1"], M[f"{e}_2"]]))):
                 D = derivadas(e, X.reshape(-1, X.shape[-1]))
                 if e == "libre": print("fracción con buzamiento al norte, corrida", nom, round(float((D.strike > 180).mean()), 3))

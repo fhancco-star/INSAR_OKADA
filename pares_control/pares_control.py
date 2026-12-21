@@ -143,6 +143,7 @@ np.savez_compressed(SALIDA / "bloques_control.npz", **{f"{g[0]}_{t[:4]}_{n}": v 
 
 # %%  Figura: 2x2, misma escala, tras restar el plano ajustado a la zona estable de cada par
 import matplotlib.pyplot as plt
+from matplotlib.patheffects import withStroke
 RUMBO = {"Ascendente": 347.64, "Descendente": 192.93}   # rumbo de vuelo alpha (°), Tabla 4 del artículo (SNAP, epicentro, maestra)
 
 
@@ -196,10 +197,38 @@ def simbolo_los(ax, rumbos, titulos=None, loc="upper left", L=34, fs=8, borderpa
     return caja
 
 
+VENTANA = (-72.0, -71.5, -16.0, -15.5)   # lon_min, lon_max, lat_min, lat_max (la de la Fig. 3)
+CMAP, OPACIDAD = "turbo", 0.85          # mismo aspecto que la Fig. 3
+
+
+def relieve(ruta):
+    """Relieve sombreado en gris de la ventana (RGB y extensión), como en la Fig. 3; None si falta el DEM."""
+    from matplotlib.colors import LightSource
+    from rasterio.windows import from_bounds, bounds as wbounds
+    if not Path(ruta).exists():
+        print("AVISO: no se encontró el DEM; la figura se dibuja sin relieve sombreado."); return None
+    with rasterio.open(ruta) as s:
+        win = from_bounds(VENTANA[0], VENTANA[2], VENTANA[1], VENTANA[3], s.transform)
+        z = s.read(1, window=win, masked=True).astype(float).filled(np.nan); l, b, r_, t_ = wbounds(win, s.transform)
+    vacio = ~(z > 0); z = np.where(vacio, np.nanmin(np.where(vacio, np.nan, z)), z)
+    dx = (r_ - l) / z.shape[1] * 111320 * math.cos(math.radians(15.75)); dy = (t_ - b) / z.shape[0] * 110540
+    gris = 0.45 + 0.5 * LightSource(azdeg=315, altdeg=40).hillshade(z, vert_exag=2, dx=dx, dy=dy)
+    return np.dstack([gris] * 3), (l, r_, b, t_)
+
+
+FONDO = relieve(DEM_PATH)
 fig, ax = plt.subplots(2, 2, figsize=(9.2, 8.6), sharex=True, sharey=True)
 fechas = {("Ascendente", "cosísmico"): "18 de mayo–11 de junio de 2023", ("Ascendente", "control"): "24 de abril–18 de mayo de 2023",
           ("Descendente", "cosísmico"): "24 de mayo–17 de junio de 2023", ("Descendente", "control"): "30 de abril–24 de mayo de 2023"}
 traza = [np.array(q["geometry"]["coordinates"]) for q in json.load(open(AREA / "falla_AR43d_colihuire_huatajcucho.geojson", encoding="utf-8"))["features"]]
+falla_h = [np.array(q["geometry"]["coordinates"]) for q in json.load(open(AREA / "fallas_cercanas_epicentro.geojson", encoding="utf-8"))["features"]
+           if q["properties"]["codigo"] == "AR-43-h"]
+NOMBRES_VOLC = ("Hualca Hualca", "Sabancaya", "Ampato")   # en el orden de VOLC
+# poblados: los mismos puntos que en la Fig. 3 (nombre, posición, desplazamiento del rótulo en puntos y alineación)
+POBLADOS = [("Maca", (-71.770, -15.640), (0, 6), "center"), ("Achoma", (-71.695, -15.650), (0, 6), "center"),
+            ("Yanque", (-71.657, -15.660), (0, -12), "center"), ("Chivay", (-71.600, -15.640), (5, 4), "left"),
+            ("Cabanaconde", (-71.977, -15.619), (6, -4), "left")]
+MORADO = "#7b2cbf"                      # AR-43-h, el color de las Figs. 1, 3 y 5
 for i, geo in enumerate(("Ascendente", "Descendente")):
     for j, tipo in enumerate(("cosísmico", "control")):
         a = ax[i, j]; d = PROD[geo, tipo]
@@ -218,27 +247,47 @@ for i, geo in enumerate(("Ascendente", "Descendente")):
         if n_etq > 1: m = etq == (np.argmax(np.bincount(etq.ravel())[1:]) + 1)
         v = v * 1000 - (p[0] * x + p[1] * y + p[2])
         v = np.where(m, v, np.nan)
-        im = a.imshow(v, extent=(bb.left, bb.right, bb.bottom, bb.top), cmap="RdBu", vmin=-25, vmax=25, interpolation="nearest")
-        for q in traza: a.plot(q[:, 0], q[:, 1], color="k", lw=1.5)
+        if FONDO is not None: a.imshow(FONDO[0], extent=FONDO[1], origin="upper", zorder=0)
+        im = a.imshow(v, extent=(bb.left, bb.right, bb.bottom, bb.top), cmap=CMAP, vmin=-25, vmax=25, interpolation="nearest",
+                      alpha=OPACIDAD, zorder=1)
+        for lineas, color in ((falla_h, MORADO), (traza, "firebrick")):
+            for q in lineas: a.plot(q[:, 0], q[:, 1], color=color, lw=1.8, path_effects=[withStroke(linewidth=3.4, foreground="white")])
         a.plot(*EPI, marker="*", ms=14, mfc="gold", mec="k", ls="")
         for q in VOLC: a.plot(*q, marker="^", ms=7, mfc="saddlebrown", mec="k", ls="")
+        rotulo = dict(textcoords="offset points", zorder=6, bbox=dict(boxstyle="round,pad=0.1", fc="white", ec="none", alpha=0.7))
+        for nombre, q in zip(NOMBRES_VOLC, VOLC):   # «Hualca Hualca» va encima: a la izquierda se saldría del mapa
+            pos, ha = ((0, 7), "center") if nombre == "Hualca Hualca" else ((-7, -3), "right")
+            a.annotate(nombre, q, xytext=pos, ha=ha, fontsize=7.5, style="italic", **rotulo)
+        for nombre, q, pos, ha in POBLADOS:
+            a.plot(*q, marker="s", ms=4.5, mfc="w", mec="k", ls="")
+            a.annotate(nombre, q, xytext=pos, ha=ha, fontsize=7.5, fontweight="bold", **rotulo)
         a.set_xlim(-72.0, -71.5); a.set_ylim(-16.0, -15.5); a.set_facecolor("0.85"); a.set_aspect(1 / math.cos(math.radians(15.75)))
         a.set_title(f"({'abcd'[2*i+j]}) {geo}, {tipo}\n{fechas[geo, tipo]}", fontsize=9.5)
-        # dirección de vuelo y de observación (LOS), en la zona sin datos de cada geometría
-        simbolo_los(a, [RUMBO[geo]], loc="lower right" if geo == "Ascendente" else "upper left", L=26, fs=7.5)
+        # dirección de vuelo y de observación (LOS), arriba a la izquierda como en la Fig. 3
+        simbolo_los(a, [RUMBO[geo]], loc="upper left", L=26, fs=7.5)
         a.grid(True, ls=":", lw=.5, alpha=.6); a.set_xticks([-72, -71.9, -71.8, -71.7, -71.6, -71.5])
 for a in ax[1]: a.set_xlabel("Longitud (°)")
 for a in ax[:, 0]: a.set_ylabel("Latitud (°)")
-from mpl_toolkits.axes_grid1.anchored_artists import AnchoredSizeBar
 from matplotlib.offsetbox import AnchoredOffsetbox, DrawingArea, TextArea, VPacker
-from matplotlib.patches import FancyArrow
+from matplotlib.patches import FancyArrow, Rectangle
 for a in ax.flat:   # flecha del norte y barra de escala en cada panel (ejes en longitud/latitud: el norte es hacia arriba)
     da = DrawingArea(10, 14.4, 0, 0)
     da.add_artist(FancyArrow(5, 0, 0, 14.4, width=1.2, head_width=6, head_length=6, length_includes_head=True, color="k"))
     a.add_artist(AnchoredOffsetbox(loc="upper right", pad=0.3, borderpad=0.5, frameon=True, child=VPacker(
         children=[TextArea("N", textprops=dict(fontsize=8, fontweight="bold")), da], align="center", pad=0, sep=1)))
-    a.add_artist(AnchoredSizeBar(a.transData, 10 / (111.32 * math.cos(math.radians(15.75))), "10 km", "lower left", pad=0.35,
-                                 borderpad=0.5, sep=3, size_vertical=0.004, frameon=True, fontproperties={"size": 8}))
-fig.colorbar(im, ax=ax, fraction=.035, pad=.02, extend="both", label="Desplazamiento LOS relativo a la zona estable, sin rampa (mm)")
+    x0, y0, dy = VENTANA[0] + 0.03, VENTANA[2] + 0.01, 0.01      # escala de 0, 10 y 20 km, como en la Fig. 3
+    dx10 = 10 / (111.32 * math.cos(math.radians(y0)))
+    for k, c in enumerate(("k", "w")): a.add_patch(Rectangle((x0 + k * dx10, y0), dx10, dy, fc=c, ec="k", lw=0.8, zorder=8))
+    for k, txt in enumerate(("0", "10", "20 km")):
+        a.text(x0 + k * dx10, y0 + dy + 0.009, txt, ha="center", fontsize=8, zorder=8,
+               bbox=dict(boxstyle="round,pad=0.05", fc="white", ec="none", alpha=0.7))
+fig.colorbar(im, ax=ax, fraction=.035, pad=.02, label="Desplazamiento LOS relativo a la zona estable, sin rampa (mm)")
+from matplotlib.lines import Line2D
+fig.legend(handles=[Line2D([], [], marker="*", ms=12, mfc="gold", mec="k", ls="", label="Epicentro IGP"),
+                    Line2D([], [], marker="^", ms=7, mfc="saddlebrown", mec="k", ls="", label="Volcán"),
+                    Line2D([], [], marker="s", ms=5, mfc="w", mec="k", ls="", label="Poblado"),
+                    Line2D([], [], color="firebrick", lw=2.0, label="Falla Colihuire–Huatajcucho (AR-43-d)"),
+                    Line2D([], [], color=MORADO, lw=2.0, label="AR-43-h Hualca Hualca–Jatun Rumi")],
+           loc="upper center", bbox_to_anchor=(0.46, 0.05), ncol=2, fontsize=9.5, borderpad=0.5, labelspacing=0.4, columnspacing=1.5)
 fig.savefig(SALIDA / "los_control_vs_cosismico.png", dpi=250, bbox_inches="tight"); fig.savefig(SALIDA / "los_control_vs_cosismico.pdf", dpi=250, bbox_inches="tight")
 print("listo")
