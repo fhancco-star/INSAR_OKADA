@@ -15,6 +15,7 @@ figuras/
     falla_AR43d_colihuire_huatajcucho.geojson   Traza de la falla AR-43-d
     fallas_cercanas_epicentro.geojson           Otras fallas a < 7.5 km del epicentro
     naturalearth/ne_50m_admin_0_countries.geojson   Límites de países (mapa de Perú)
+    cobertura_los_sentinel1.geojson             Cobertura de los interferogramas ascendente y descendente
   dem/                        (no incluido) DEM Copernicus GLO-30
   salida/                     (se crea sola) PNG y PDF generados
 desplazamiento/
@@ -102,7 +103,11 @@ Los scripts de `pares_control/` necesitan además `A_BD_DESC_PAR_CONTROL` y `A_B
 **DEM (relieve sombreado).** Copernicus GLO-30 (30 m). Descargue las teselas
 `Copernicus_DSM_COG_10_S16_00_W072_00_DEM` y `Copernicus_DSM_COG_10_S16_00_W073_00_DEM`,
 únalas en un mosaico GeoTIFF (EPSG:4326) y guárdelo como
-`figuras/dem/dem_copernicus_glo30_colca.tif`.
+`figuras/dem/dem_copernicus_glo30_colca.tif` (lo usan los scripts de las Figuras 3 a 5 y de Okada).
+La Figura 1 abarca las dos escenas completas y necesita además las teselas
+`Copernicus_DSM_COG_10_S17_00_W072_00_DEM` y `Copernicus_DSM_COG_10_S17_00_W073_00_DEM`: con las cuatro,
+haga un mosaico de longitud −72.52 a −71.03 y latitud −16.17 a −15.00, remuestreado (media) a 2″, y guárdelo como
+`figuras/dem/dem_copernicus_glo30_colca_amplio.tif`.
 
 **Imágenes Sentinel-1 y productos InSAR.** No se incluyen por su tamaño. Las escenas SLC se
 descargan de Alaska Satellite Facility (ASF Vertex). Pares procesados: descendente 24 mayo–17 junio 2023

@@ -46,10 +46,10 @@ NOMBRE = "mapa_area_estudio"          # nombre base de los archivos de salida
 DPI = 300
 
 # Extensión del mapa: (lon_min, lon_max, lat_min, lat_max)
-EXTENT = (-72.05, -71.35, -16.00, -15.45)
+EXTENT = (-72.50, -71.05, -16.15, -15.00)   # muestra completas las dos escenas LOS (ver ESCENAS_PATH)
 
 # DEM opcional (GeoTIFF en EPSG:4326, p. ej. Copernicus 30 m). None = fondo liso.
-DEM_PATH = DEM_DIR / "dem_copernicus_glo30_colca.tif"   # Copernicus GLO-30 (30 m); None = fondo liso
+DEM_PATH = DEM_DIR / "dem_copernicus_glo30_colca_amplio.tif"   # Copernicus GLO-30, remuestreado a 2" (~60 m); None = fondo liso
 
 # Traza digitalizada (GeoJSON en EPSG:4326) del Mapa Neotectónico de Arequipa (INGEMMET, 2015).
 TRAZA_PATH = DATOS / "falla_AR43d_colihuire_huatajcucho.geojson"   # AR-43-d, INGEMMET (2015); None = traza esquemática
@@ -60,11 +60,9 @@ PAISES_PATH = DATOS / "naturalearth" / "ne_50m_admin_0_countries.geojson"   # No
 COLOR_FALLA = {"AR-43-h": "#7b2cbf", "AR-43-g": "darkorange"}   # el resto ("sin código") en naranja discontinuo
 FALLAS_CERCANAS_PATH = DATOS / "fallas_cercanas_epicentro.geojson"   # None = no dibujar
 
-# Contornos de las escenas Sentinel-1 (opcional), 4 vértices (lon, lat) por escena.
-ESCENAS = {
-    # "Descendente": [(-72.6,-15.2), (-70.9,-15.2), (-70.9,-16.8), (-72.6,-16.8)],
-    # "Ascendente":  [(...), (...), (...), (...)],
-}
+# Cobertura de los productos LOS de SNAP usados en el artículo (contorno de los píxeles válidos; ascendente
+# subset_1 y descendente subset_4, los de las Figuras 3 y 5). GeoJSON en EPSG:4326, generado con cobertura_los.py.
+ESCENAS_PATH = DATOS / "cobertura_los_sentinel1.geojson"   # None = no dibujar
 # -------------------------------------------------------------
 SALIDA.mkdir(parents=True, exist_ok=True)
 
@@ -90,7 +88,7 @@ VOLCANES = [
 EPI_IGP  = (-71.75, -15.80)     # Tavera (2023), Tabla 1 (evento M5.2): -15.80, -71.75, 11 km
 EPI_USGS = (-71.5943, -15.6647)   # origen USGS (ComCat, us7000k5zj): 3 km al SSE de Chivay, prof. 10 km, Mww 5.4
 CENTROIDE_USGS = (-71.7242, -15.7752)   # centroide del tensor de momento (ComCat, derived-*): prof. 17.5 km
-POS_MECANISMO = (-71.600, -15.855)      # dónde se dibuja el mecanismo focal (se une al centroide con una línea)
+POS_MECANISMO = (-71.560, -15.875)      # dónde se dibuja el mecanismo focal (se une al centroide con una línea)
 
 # Mecanismo focal USGS (rumbo, buzamiento, rake): planos nodales (ComCat: 255.79/41.78/-106.81 y 97.84/50.37/-75.51)
 USGS_PLANOS = [(256, 42, -107), (98, 50, -76)]
@@ -156,19 +154,32 @@ def cargar_paises():
         gj = json.load(f)
     return [(ft['properties']['ADMIN'], anillos(ft['geometry'])) for ft in gj['features']]
 
+def cargar_escenas():
+    """Diccionario geometría -> vértices (lon, lat) del contorno de cada escena."""
+    if not ESCENAS_PATH or not Path(ESCENAS_PATH).exists():
+        return {}
+    import json
+    with open(ESCENAS_PATH, encoding='utf-8') as f:
+        gj = json.load(f)
+    return {ft['properties']['geometria']: np.array(ft['geometry']['coordinates'][0]) for ft in gj['features']}
+
+ESCENAS = cargar_escenas()
+
 def cargar_dem():
     if not DEM_PATH:
         return None
     if not Path(DEM_PATH).exists():
         print("AVISO: no se encontró el DEM en", DEM_PATH,
               "\n  El mapa se dibujará con fondo liso, sin relieve sombreado."
-              "\n  Para el relieve, descargue las teselas Copernicus GLO-30 S16_00_W072_00 y S16_00_W073_00,"
-              "\n  únalas en un mosaico (GeoTIFF, EPSG:4326) y guárdelo con ese nombre en la carpeta 'dem'.")
+              "\n  Para el relieve, descargue las teselas Copernicus GLO-30 S16_00_W072_00, S16_00_W073_00,"
+              "\n  S17_00_W072_00 y S17_00_W073_00, únalas en un mosaico que cubra EXTENT (GeoTIFF, EPSG:4326)"
+              "\n  y guárdelo con ese nombre en la carpeta 'dem'.")
         return None
     import rasterio
-    from rasterio.windows import from_bounds, bounds as wbounds
+    from rasterio.windows import from_bounds, bounds as wbounds, Window
     with rasterio.open(DEM_PATH) as src:
         win = from_bounds(EXTENT[0], EXTENT[2], EXTENT[1], EXTENT[3], src.transform)
+        win = win.intersection(Window(0, 0, src.width, src.height))   # solo la parte cubierta por el DEM
         z = src.read(1, window=win, masked=True).astype(float)
         l, b, r, t = wbounds(win, src.transform)
     z = z.filled(np.nan)
@@ -202,7 +213,7 @@ else:
 # --- escenas Sentinel-1 ---
 colores_escena = {"Descendente": "tab:blue", "Ascendente": "tab:red"}
 for nombre, vert in ESCENAS.items():
-    ax.add_patch(Polygon(vert, closed=True, fill=False, lw=1.4, ls="--",
+    ax.add_patch(Polygon(vert, closed=True, fill=False, lw=1.6, ls="--",
                          ec=colores_escena.get(nombre, "k"), zorder=2))
 
 # --- falla ---
@@ -230,15 +241,19 @@ for prop, tr in cargar_fallas_cercanas():
 # --- volcanes ---
 for nombre, lon, lat in VOLCANES:
     ax.plot(lon, lat, marker="^", ms=9, mfc="saddlebrown", mec="k", ls="", zorder=5)
-    izq = nombre == "Sabancaya"   # etiqueta a la izquierda del triángulo
+    izq = True   # etiquetas a la izquierda del triángulo (a la derecha están las fallas)
     ax.annotate(nombre, (lon, lat), xytext=(-9, -3) if izq else (6, -10), textcoords="offset points",
                 ha="right" if izq else "left", fontsize=8, style="italic", zorder=6)
 
 # --- poblados ---
+OFFS = {"Maca": ((-5, 4), "right"), "Achoma": ((0, 7), "center"), "Yanque": ((0, -13), "center"),
+        "Chivay": ((5, 4), "left"), "Cabanaconde": ((0, 7), "center")}   # evita que se pisen las etiquetas
 for nombre, lon, lat in POBLADOS:
     ax.plot(lon, lat, marker="s", ms=5, mfc="w", mec="k", ls="", zorder=5)
-    ax.annotate(nombre, (lon, lat), xytext=(0, 7), textcoords="offset points",
-                ha="center", fontsize=8, fontweight="bold", zorder=6)
+    off, ha = OFFS.get(nombre, ((0, 7), "center"))
+    ax.annotate(nombre, (lon, lat), xytext=off, textcoords="offset points",
+                ha=ha, fontsize=8, fontweight="bold", zorder=6,
+                bbox=dict(boxstyle="round,pad=0.1", fc="white", ec="none", alpha=0.7))
 
 # --- epicentros ---
 ax.plot(*EPI_IGP, marker="*", ms=17, mfc="gold", mec="k", ls="", zorder=7)
@@ -251,7 +266,7 @@ ax.plot(*CENTROIDE_USGS, marker="D", ms=6, mfc="deepskyblue", mec="k", ls="", zo
 try:
     from obspy.imaging.beachball import beach
     bx, by = POS_MECANISMO
-    bb = beach(USGS_MECANISMO, xy=(bx, by), width=0.045, linewidth=0.8,
+    bb = beach(USGS_MECANISMO, xy=(bx, by), width=0.06, linewidth=0.8,
                facecolor="k", edgecolor="k", zorder=8)
     ax.add_collection(bb)
     ax.annotate("Mecanismo USGS\n(centroide, 17.5 km)", (bx, by), xytext=(0, -24), textcoords="offset points",
@@ -260,20 +275,25 @@ try:
 except ImportError:
     print("obspy no está instalado: se omite el mecanismo focal (pip install obspy).")
 
-# --- escala gráfica (10 km, dos divisiones de 5 km) y norte ---
-x0, y0 = EXTENT[1]-0.35, EXTENT[2]+0.04   # abajo, a la izquierda del recuadro de Perú
-dx5 = 5/km_lon(y0); dy = 0.007
+# --- escala gráfica (20 km, dos divisiones de 10 km) y norte ---
+x0, y0 = -71.80, EXTENT[2]+0.03   # abajo, al sur de las dos escenas
+dx10 = 10/km_lon(y0); dy = 0.012
 for k, c in enumerate(("k", "w")):
-    ax.add_patch(Rectangle((x0+k*dx5, y0), dx5, dy, fc=c, ec="k", lw=0.8, zorder=8))
-for k, t in enumerate(("0", "5", "10 km")):
-    ax.text(x0+k*dx5, y0+dy+0.006, t, ha="center", fontsize=7.5, zorder=8)
-ax.annotate("N", xy=(EXTENT[1]-0.05, EXTENT[3]-0.06), xytext=(EXTENT[1]-0.05, EXTENT[3]-0.125),
-            ha="center", fontsize=9, fontweight="bold",
-            arrowprops=dict(arrowstyle="-|>", color="k", lw=1.2), zorder=8)
+    ax.add_patch(Rectangle((x0+k*dx10, y0), dx10, dy, fc=c, ec="k", lw=0.8, zorder=8))
+for k, t in enumerate(("0", "10", "20 km")):
+    ax.text(x0+k*dx10, y0+dy+0.01, t, ha="center", fontsize=7.5, zorder=8,
+            bbox=dict(boxstyle="round,pad=0.05", fc="white", ec="none", alpha=0.7))
+from matplotlib.offsetbox import AnchoredOffsetbox, DrawingArea, TextArea, VPacker
+from matplotlib.patches import FancyArrow
+_da = DrawingArea(12, 20, 0, 0)
+_da.add_artist(FancyArrow(6, 0, 0, 20, width=1.6, head_width=8, head_length=8, length_includes_head=True, color="k"))
+ax.add_artist(AnchoredOffsetbox(loc="upper left", pad=0.3, borderpad=0.5, frameon=True, child=VPacker(
+    children=[TextArea("N", textprops=dict(fontsize=9, fontweight="bold")), _da], align="center", pad=0, sep=1)))
 
 # --- mapa de ubicación de Perú (inset, abajo a la derecha) ---
 if PAISES_PATH:
-    axi = ax.inset_axes([0.775, 0.025, 0.205, 0.33], zorder=9)
+    axi = ax.inset_axes([0.81, 0.69, 0.18, 0.30], zorder=9)   # arriba a la derecha, fuera de las escenas
+    axi.set_anchor("NE")
     LIM = (-82.0, -68.0, -18.8, 0.5)
     for nombre, rings in cargar_paises():
         for r_ in rings:
@@ -298,9 +318,11 @@ h = [Line2D([], [], marker="*", ms=13, mfc="gold", mec="k", ls="", label="Epicen
      Line2D([], [], marker="^", ms=8, mfc="saddlebrown", mec="k", ls="", label="Volcán"),
      Line2D([], [], marker="s", ms=5, mfc="w", mec="k", ls="", label="Poblado")]
 for nombre in ESCENAS:
-    h.append(Line2D([], [], color=colores_escena.get(nombre, "k"), lw=1.4, ls="--",
-                    label=f"Escena {nombre.lower()}"))
-ax.legend(handles=h, loc="lower left", fontsize=8, framealpha=0.92)
+    h.append(Line2D([], [], color=colores_escena.get(nombre, "k"), lw=1.6, ls="--",
+                    label=f"Cobertura del interferograma {nombre.lower()}"))
+# leyenda debajo del mapa: dentro taparía los bordes de las escenas
+ax.legend(handles=h, loc="upper center", bbox_to_anchor=(0.5, -0.09), ncol=3, fontsize=8, framealpha=0.92,
+          columnspacing=1.2, handletextpad=0.5)
 
 # --- ejes ---
 ax.set_xlim(EXTENT[0], EXTENT[1]); ax.set_ylim(EXTENT[2], EXTENT[3])
