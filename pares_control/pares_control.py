@@ -143,6 +143,59 @@ np.savez_compressed(SALIDA / "bloques_control.npz", **{f"{g[0]}_{t[:4]}_{n}": v 
 
 # %%  Figura: 2x2, misma escala, tras restar el plano ajustado a la zona estable de cada par
 import matplotlib.pyplot as plt
+RUMBO = {"Ascendente": 347.64, "Descendente": 192.93}   # rumbo de vuelo alpha (°), Tabla 4 del artículo (SNAP, epicentro, maestra)
+
+
+def caja_los(rumbo, L=34, fs=8, titulo=None):
+    """Símbolo de geometría radar, dibujado en puntos (no depende de la escala del mapa; norte hacia arriba).
+    Flecha larga: dirección de vuelo del satélite (rumbo, en grados desde el norte en sentido horario).
+    Flecha corta: dirección de observación (LOS), 90° a la derecha del vuelo (Sentinel-1 mira a la derecha)."""
+    from matplotlib.offsetbox import DrawingArea, TextArea, VPacker
+    from matplotlib.patches import FancyArrow
+    from matplotlib.text import Text
+    a = math.radians(rumbo)
+    v = (math.sin(a), math.cos(a))          # vuelo (este, norte)
+    n = (math.cos(a), -math.sin(a))         # derecha del vuelo = LOS proyectada en el plano horizontal
+    s = 1 if n[0] >= 0 else -1               # lado hacia el que mira el radar (este u oeste)
+    ll, hw = 0.55 * L, 0.24 * L               # largo de la flecha LOS y ancho de la punta de la de vuelo
+    d = 0.12 * L + 0.65 * fs                  # distancia de la etiqueta «Vuelo» a la traza
+    pv = (-n[0] * d - v[0] * 0.08 * L, -n[1] * d - v[1] * 0.08 * L)   # centro de «Vuelo» (lado opuesto a la LOS)
+    # puntos extremos (respecto del centro) para ajustar la caja al dibujo
+    pts = [(e * v[0] * L / 2 + k * n[0] * hw / 2, e * v[1] * L / 2 + k * n[1] * hw / 2) for e in (-1, 1) for k in (-1, 1)]
+    pts += [(n[0] * (ll + 2) + s * 2.1 * fs, n[1] * (ll + 2) + q * 0.6 * fs) for q in (-1, 1)]
+    pts += [(pv[0] + e * v[0] * 1.45 * fs + k * n[0] * 0.6 * fs, pv[1] + e * v[1] * 1.45 * fs + k * n[1] * 0.6 * fs)
+            for e in (-1, 1) for k in (-1, 1)]
+    xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+    m = 2
+    W, H = max(xs) - min(xs) + 2 * m, max(ys) - min(ys) + 2 * m
+    cx, cy = m - min(xs), m - min(ys)
+    da = DrawingArea(W, H, 0, 0)
+    da.add_artist(FancyArrow(cx - v[0] * L / 2, cy - v[1] * L / 2, v[0] * L, v[1] * L, width=0.05 * L,
+                             head_width=hw, head_length=0.28 * L, length_includes_head=True, color="k"))
+    da.add_artist(FancyArrow(cx, cy, n[0] * ll, n[1] * ll, width=0.09 * L, head_width=0.27 * L,
+                             head_length=0.24 * L, length_includes_head=True, color="firebrick"))
+    da.add_artist(Text(cx + n[0] * (ll + 2), cy + n[1] * (ll + 2), "LOS", fontsize=fs, fontweight="bold", color="firebrick",
+                       ha="left" if s > 0 else "right", va="center"))
+    rot = ((90 - rumbo + 90) % 180) - 90    # texto a lo largo de la traza, siempre legible
+    da.add_artist(Text(cx + pv[0], cy + pv[1], "Vuelo", fontsize=fs, ha="center", va="center",
+                       rotation=rot, rotation_mode="anchor"))
+    if titulo:
+        return VPacker(children=[TextArea(titulo, textprops=dict(fontsize=fs)), da], align="center", pad=0, sep=2)
+    return da
+
+
+def simbolo_los(ax, rumbos, titulos=None, loc="upper left", L=34, fs=8, borderpad=0.5):
+    """Añade al mapa una caja con el símbolo de una o varias geometrías (lado a lado)."""
+    from matplotlib.offsetbox import AnchoredOffsetbox, HPacker
+    titulos = titulos or [None] * len(rumbos)
+    hijos = [caja_los(r, L, fs, t) for r, t in zip(rumbos, titulos)]
+    hijo = hijos[0] if len(hijos) == 1 else HPacker(children=hijos, align="top", pad=0, sep=1.5 * fs)
+    caja = AnchoredOffsetbox(loc=loc, child=hijo, pad=0.3, borderpad=borderpad, frameon=True)
+    caja.zorder = 9
+    ax.add_artist(caja)
+    return caja
+
+
 fig, ax = plt.subplots(2, 2, figsize=(9.2, 8.6), sharex=True, sharey=True)
 fechas = {("Ascendente", "cosísmico"): "18 de mayo–11 de junio de 2023", ("Ascendente", "control"): "24 de abril–18 de mayo de 2023",
           ("Descendente", "cosísmico"): "24 de mayo–17 de junio de 2023", ("Descendente", "control"): "30 de abril–24 de mayo de 2023"}
@@ -171,6 +224,8 @@ for i, geo in enumerate(("Ascendente", "Descendente")):
         for q in VOLC: a.plot(*q, marker="^", ms=7, mfc="saddlebrown", mec="k", ls="")
         a.set_xlim(-72.0, -71.5); a.set_ylim(-16.0, -15.5); a.set_facecolor("0.85"); a.set_aspect(1 / math.cos(math.radians(15.75)))
         a.set_title(f"({'abcd'[2*i+j]}) {geo}, {tipo}\n{fechas[geo, tipo]}", fontsize=9.5)
+        # dirección de vuelo y de observación (LOS), en la zona sin datos de cada geometría
+        simbolo_los(a, [RUMBO[geo]], loc="lower right" if geo == "Ascendente" else "upper left", L=26, fs=7.5)
         a.grid(True, ls=":", lw=.5, alpha=.6); a.set_xticks([-72, -71.9, -71.8, -71.7, -71.6, -71.5])
 for a in ax[1]: a.set_xlabel("Longitud (°)")
 for a in ax[:, 0]: a.set_ylabel("Latitud (°)")
