@@ -32,6 +32,22 @@ plt.rcParams.update({"font.size": 7, "axes.linewidth": .6, "xtick.major.width": 
 z = np.load(BLOQUES)
 
 
+def flecha_norte(ax, tam, loc="upper right", ancla=None):
+    """Símbolo del norte, el mismo en todos los mapas del artículo: «N» y flecha negras con contorno blanco, sin caja.
+    tam: letra de la «N» en puntos (~6 pt una vez reducida la figura); ancla: posición en fracciones del mapa (opcional)."""
+    from matplotlib.offsetbox import AnchoredOffsetbox, DrawingArea, TextArea, VPacker
+    from matplotlib.patches import FancyArrow
+    from matplotlib.patheffects import withStroke
+    borde_b = [withStroke(linewidth=0.36 * tam, foreground="white", joinstyle="round")]
+    da = DrawingArea(0.9 * tam, 2.2 * tam, 0, 0)
+    da.add_artist(FancyArrow(0.45 * tam, 0, 0, 2.2 * tam, width=0.18 * tam, head_width=0.89 * tam, head_length=0.89 * tam,
+                             length_includes_head=True, color="k", lw=0, path_effects=borde_b))
+    letra = TextArea("N", textprops=dict(fontsize=tam, fontweight="bold", path_effects=borde_b))
+    extra = {} if ancla is None else dict(bbox_to_anchor=ancla, bbox_transform=ax.transAxes)
+    ax.add_artist(AnchoredOffsetbox(loc=loc, child=VPacker(children=[letra, da], align="center", pad=0, sep=0.12 * tam), pad=0,
+                                    borderpad=0.7 if ancla is None else 0, prop=dict(size=tam), frameon=False, zorder=9, **extra))
+
+
 def vec(theta, alfa):                    # (este, norte, vertical) del vector de observación; Tabla 4 del artículo
     t, a = math.radians(theta), math.radians(alfa)
     return -math.sin(t) * math.cos(a), math.sin(t) * math.sin(a), math.cos(t)
@@ -107,6 +123,7 @@ for a, p, t in zip(ax, (con, sin, mod), ("(a) Con sismo", "(b) Sin sismo (contro
     X, Y = np.meshgrid(np.arange(-12.4, 13, 3.1), np.arange(-11, 14, 3.1)); ok = np.isfinite(p["uE"])
     V = griddata((p["E"][ok], p["N"][ok]), p["uE"][ok], (X, Y), method="linear"); V[np.abs(V) < 1] = np.nan
     if a is ax[0]: V[(Y < -10) & (X < -2)] = np.nan          # sin flechas debajo de la barra de escala
+    V[(Y > 10) & (X > 10)] = np.nan                          # ni debajo del símbolo del norte
     fl = dict(angles="xy", scale_units="xy", scale=600, width=.008, headwidth=3.4, headlength=4, headaxislength=3.6, minlength=.1, color="0.1", pivot="mid")
     a.quiver(LON0 + X / KX, LAT0 + Y / KY, V, 0 * V, zorder=6, **fl)
     a.plot(LON0, LAT0, marker="*", ms=9, mfc="gold", mec="k", mew=.6, ls="", zorder=8)
@@ -116,6 +133,7 @@ for a, p, t in zip(ax, (con, sin, mod), ("(a) Con sismo", "(b) Sin sismo (contro
     a.set_xlim(VENT[0], VENT[1]); a.set_ylim(VENT[2], VENT[3]); a.set_aspect(1 / math.cos(math.radians(15.8)))
     a.set_title(t, fontsize=7.5, pad=3); a.set_xlabel("Longitud (°)", labelpad=1.5); a.set_xticks([-71.85, -71.75, -71.65]); a.tick_params(labelsize=6.5, length=2.5, pad=2)
 ax[0].set_ylabel("Latitud (°)", labelpad=1)
+for a in ax: flecha_norte(a, 6)
 caja = lambda a, x, w: a.add_patch(plt.Rectangle((x, -15.9175), w, .0225, fc="w", ec="0.5", lw=.4, zorder=9))
 for i, (c, t) in enumerate((("k", "0"), ("w", "5"), (None, "10 km"))):     # barra de escala de dos tramos, como la de la Figura 5
     if c: ax[0].add_patch(plt.Rectangle((-71.872 + i * 5 / KX, -15.9125), 5 / KX, .0055, fc=c, ec="k", lw=.6, zorder=9))

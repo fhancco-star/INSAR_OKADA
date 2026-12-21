@@ -107,15 +107,26 @@ def cruce(z, c, u):
     i = i[-1]; return z[i] if i == z.size - 1 else z[i] + (c[i] - u) / (c[i] - c[i + 1]) * (z[i + 1] - z[i])
 
 
+def flecha_norte(ax, tam, loc="upper right", ancla=None):
+    """Símbolo del norte, el mismo en todos los mapas del artículo: «N» y flecha negras con contorno blanco, sin caja.
+    tam: letra de la «N» en puntos (~6 pt una vez reducida la figura); ancla: posición en fracciones del mapa (opcional)."""
+    from matplotlib.offsetbox import AnchoredOffsetbox, DrawingArea, TextArea, VPacker
+    from matplotlib.patches import FancyArrow
+    from matplotlib.patheffects import withStroke
+    borde_b = [withStroke(linewidth=0.36 * tam, foreground="white", joinstyle="round")]
+    da = DrawingArea(0.9 * tam, 2.2 * tam, 0, 0)
+    da.add_artist(FancyArrow(0.45 * tam, 0, 0, 2.2 * tam, width=0.18 * tam, head_width=0.89 * tam, head_length=0.89 * tam,
+                             length_includes_head=True, color="k", lw=0, path_effects=borde_b))
+    letra = TextArea("N", textprops=dict(fontsize=tam, fontweight="bold", path_effects=borde_b))
+    extra = {} if ancla is None else dict(bbox_to_anchor=ancla, bbox_transform=ax.transAxes)
+    ax.add_artist(AnchoredOffsetbox(loc=loc, child=VPacker(children=[letra, da], align="center", pad=0, sep=0.12 * tam), pad=0,
+                                    borderpad=0.7 if ancla is None else 0, prop=dict(size=tam), frameon=False, zorder=9, **extra))
+
+
 def norte_y_escala(ax, km, lat, loc_norte="upper right", loc_escala="lower right", tam=8):
     """Flecha del norte y barra de escala de dos tramos (km en total, como la de la Figura 5), en un panel en longitud/latitud con los límites ya fijados."""
-    from matplotlib.offsetbox import AnchoredOffsetbox, DrawingArea, TextArea, VPacker
-    from matplotlib.patches import FancyArrow, Rectangle
-    da = DrawingArea(tam + 2, 1.8 * tam, 0, 0)
-    da.add_artist(FancyArrow((tam + 2) / 2, 0, 0, 1.8 * tam, width=0.15 * tam, head_width=0.75 * tam, head_length=0.75 * tam,
-                             length_includes_head=True, color="k"))
-    caja = VPacker(children=[TextArea("N", textprops=dict(fontsize=tam, fontweight="bold")), da], align="center", pad=0, sep=1)
-    ax.add_artist(AnchoredOffsetbox(loc=loc_norte, child=caja, pad=0.3, borderpad=0.5, frameon=True))
+    from matplotlib.patches import Rectangle
+    flecha_norte(ax, tam + .5, loc_norte)
     ax.apply_aspect(); x0, x1 = ax.get_xlim(); y0, y1 = ax.get_ylim(); caja_ax = ax.get_window_extent(); pt = (y1 - y0) / (caja_ax.height * 72 / ax.figure.dpi)   # grados por punto
     lx = km / 2 / (111.32 * math.cos(math.radians(lat))); xe = x0 + .05 * (x1 - x0) if "left" in loc_escala else x1 - .075 * (x1 - x0) - 2 * lx
     ye, alto = y0 + .035 * (y1 - y0), .62 * tam * pt

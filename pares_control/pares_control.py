@@ -185,6 +185,22 @@ def caja_los(rumbo, L=34, fs=8, titulo=None):
     return da
 
 
+def flecha_norte(ax, tam, loc="upper right", ancla=None):
+    """Símbolo del norte, el mismo en todos los mapas del artículo: «N» y flecha negras con contorno blanco, sin caja.
+    tam: letra de la «N» en puntos (~6 pt una vez reducida la figura); ancla: posición en fracciones del mapa (opcional)."""
+    from matplotlib.offsetbox import AnchoredOffsetbox, DrawingArea, TextArea, VPacker
+    from matplotlib.patches import FancyArrow
+    from matplotlib.patheffects import withStroke
+    borde_b = [withStroke(linewidth=0.36 * tam, foreground="white", joinstyle="round")]
+    da = DrawingArea(0.9 * tam, 2.2 * tam, 0, 0)
+    da.add_artist(FancyArrow(0.45 * tam, 0, 0, 2.2 * tam, width=0.18 * tam, head_width=0.89 * tam, head_length=0.89 * tam,
+                             length_includes_head=True, color="k", lw=0, path_effects=borde_b))
+    letra = TextArea("N", textprops=dict(fontsize=tam, fontweight="bold", path_effects=borde_b))
+    extra = {} if ancla is None else dict(bbox_to_anchor=ancla, bbox_transform=ax.transAxes)
+    ax.add_artist(AnchoredOffsetbox(loc=loc, child=VPacker(children=[letra, da], align="center", pad=0, sep=0.12 * tam), pad=0,
+                                    borderpad=0.7 if ancla is None else 0, prop=dict(size=tam), frameon=False, zorder=9, **extra))
+
+
 def simbolo_los(ax, rumbos, titulos=None, loc="upper left", L=34, fs=8, borderpad=0.5):
     """Añade al mapa una caja con el símbolo de una o varias geometrías (lado a lado)."""
     from matplotlib.offsetbox import AnchoredOffsetbox, HPacker
@@ -268,13 +284,9 @@ for i, geo in enumerate(("Ascendente", "Descendente")):
         a.grid(True, ls=":", lw=.5, alpha=.6); a.set_xticks([-72, -71.9, -71.8, -71.7, -71.6, -71.5])
 for a in ax[1]: a.set_xlabel("Longitud (°)")
 for a in ax[:, 0]: a.set_ylabel("Latitud (°)")
-from matplotlib.offsetbox import AnchoredOffsetbox, DrawingArea, TextArea, VPacker
-from matplotlib.patches import FancyArrow, Rectangle
+from matplotlib.patches import Rectangle
 for a in ax.flat:   # flecha del norte y barra de escala en cada panel (ejes en longitud/latitud: el norte es hacia arriba)
-    da = DrawingArea(10, 14.4, 0, 0)
-    da.add_artist(FancyArrow(5, 0, 0, 14.4, width=1.2, head_width=6, head_length=6, length_includes_head=True, color="k"))
-    a.add_artist(AnchoredOffsetbox(loc="upper right", pad=0.3, borderpad=0.5, frameon=True, child=VPacker(
-        children=[TextArea("N", textprops=dict(fontsize=8, fontweight="bold")), da], align="center", pad=0, sep=1)))
+    flecha_norte(a, 8)
     x0, y0, dy = VENTANA[0] + 0.03, VENTANA[2] + 0.01, 0.01      # escala de 0, 10 y 20 km, como en la Fig. 3
     dx10 = 10 / (111.32 * math.cos(math.radians(y0)))
     for k, c in enumerate(("k", "w")): a.add_patch(Rectangle((x0 + k * dx10, y0), dx10, dy, fc=c, ec="k", lw=0.8, zorder=8))

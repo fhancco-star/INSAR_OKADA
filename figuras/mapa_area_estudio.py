@@ -283,12 +283,23 @@ for k, c in enumerate(("k", "w")):
 for k, t in enumerate(("0", "10", "20 km")):
     ax.text(x0+k*dx10, y0+dy+0.01, t, ha="center", fontsize=7.5, zorder=8,
             bbox=dict(boxstyle="round,pad=0.05", fc="white", ec="none", alpha=0.7))
-from matplotlib.offsetbox import AnchoredOffsetbox, DrawingArea, TextArea, VPacker
-from matplotlib.patches import FancyArrow
-_da = DrawingArea(12, 20, 0, 0)
-_da.add_artist(FancyArrow(6, 0, 0, 20, width=1.6, head_width=8, head_length=8, length_includes_head=True, color="k"))
-ax.add_artist(AnchoredOffsetbox(loc="upper left", pad=0.3, borderpad=0.5, frameon=True, child=VPacker(
-    children=[TextArea("N", textprops=dict(fontsize=9, fontweight="bold")), _da], align="center", pad=0, sep=1)))
+def flecha_norte(ax, tam, loc="upper right", ancla=None):
+    """Símbolo del norte, el mismo en todos los mapas del artículo: «N» y flecha negras con contorno blanco, sin caja.
+    tam: letra de la «N» en puntos (~6 pt una vez reducida la figura); ancla: posición en fracciones del mapa (opcional)."""
+    from matplotlib.offsetbox import AnchoredOffsetbox, DrawingArea, TextArea, VPacker
+    from matplotlib.patches import FancyArrow
+    from matplotlib.patheffects import withStroke
+    borde_b = [withStroke(linewidth=0.36 * tam, foreground="white", joinstyle="round")]
+    da = DrawingArea(0.9 * tam, 2.2 * tam, 0, 0)
+    da.add_artist(FancyArrow(0.45 * tam, 0, 0, 2.2 * tam, width=0.18 * tam, head_width=0.89 * tam, head_length=0.89 * tam,
+                             length_includes_head=True, color="k", lw=0, path_effects=borde_b))
+    letra = TextArea("N", textprops=dict(fontsize=tam, fontweight="bold", path_effects=borde_b))
+    extra = {} if ancla is None else dict(bbox_to_anchor=ancla, bbox_transform=ax.transAxes)
+    ax.add_artist(AnchoredOffsetbox(loc=loc, child=VPacker(children=[letra, da], align="center", pad=0, sep=0.12 * tam), pad=0,
+                                    borderpad=0.7 if ancla is None else 0, prop=dict(size=tam), frameon=False, zorder=9, **extra))
+
+
+flecha_norte(ax, 10, "upper left")
 
 # --- mapa de ubicación de Perú (inset, abajo a la derecha) ---
 if PAISES_PATH:

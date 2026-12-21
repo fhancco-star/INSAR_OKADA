@@ -456,6 +456,22 @@ secciones()
 
 # %%
 
+def flecha_norte(ax, tam, loc="upper right", ancla=None):
+    """Símbolo del norte, el mismo en todos los mapas del artículo: «N» y flecha negras con contorno blanco, sin caja.
+    tam: letra de la «N» en puntos (~6 pt una vez reducida la figura); ancla: posición en fracciones del mapa (opcional)."""
+    from matplotlib.offsetbox import AnchoredOffsetbox, DrawingArea, TextArea, VPacker
+    from matplotlib.patches import FancyArrow
+    from matplotlib.patheffects import withStroke
+    borde_b = [withStroke(linewidth=0.36 * tam, foreground="white", joinstyle="round")]
+    da = DrawingArea(0.9 * tam, 2.2 * tam, 0, 0)
+    da.add_artist(FancyArrow(0.45 * tam, 0, 0, 2.2 * tam, width=0.18 * tam, head_width=0.89 * tam, head_length=0.89 * tam,
+                             length_includes_head=True, color="k", lw=0, path_effects=borde_b))
+    letra = TextArea("N", textprops=dict(fontsize=tam, fontweight="bold", path_effects=borde_b))
+    extra = {} if ancla is None else dict(bbox_to_anchor=ancla, bbox_transform=ax.transAxes)
+    ax.add_artist(AnchoredOffsetbox(loc=loc, child=VPacker(children=[letra, da], align="center", pad=0, sep=0.12 * tam), pad=0,
+                                    borderpad=0.7 if ancla is None else 0, prop=dict(size=tam), frameon=False, zorder=9, **extra))
+
+
 def dibujar_caracteristicas(ax, leyenda=True):
     """Mismos elementos y símbolos que la Figura 1 (leyenda, escala, norte y mapa de ubicación)."""
     borde = lambda lw: [pe.withStroke(linewidth=lw + 1.8, foreground="white")]   # borde blanco: las trazas se leen sobre colores intensos
@@ -497,11 +513,7 @@ def dibujar_caracteristicas(ax, leyenda=True):
         ax.text(x0 + k * dx10, y0 + dy + 0.008, t, ha="center", fontsize=7, zorder=8,
                 bbox=dict(boxstyle="round,pad=0.05", fc="white", ec="none", alpha=0.7))
     xn = EXTENT[1] - (0.032 if EXTENT[1] - EXTENT[0] < 1.0 else 0.07)
-    H = EXTENT[3] - EXTENT[2]
-    ax.annotate("", xy=(xn, EXTENT[3] - 0.33 * H), xytext=(xn, EXTENT[3] - 0.46 * H),
-                arrowprops=dict(arrowstyle="-|>", color="k", lw=1.3), zorder=8)
-    ax.text(xn, EXTENT[3] - 0.307 * H, "N", ha="center", va="bottom", fontsize=9, fontweight="bold", zorder=8,
-            bbox=dict(boxstyle="round,pad=0.05", fc="white", ec="none", alpha=0.7))
+    flecha_norte(ax, 11, "upper center", ((xn - EXTENT[0]) / (EXTENT[1] - EXTENT[0]), 0.74))
 
     axi = ax.inset_axes([0.80, MARGEN_INF, 0.18, 0.27], zorder=9)
     axi.set_anchor("S")                # el aspecto fijo lo encoge: se apoya en la base, no en el centro
