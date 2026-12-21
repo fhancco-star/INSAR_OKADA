@@ -276,7 +276,8 @@ except ImportError:
     print("obspy no está instalado: se omite el mecanismo focal (pip install obspy).")
 
 # --- escala gráfica (20 km, dos divisiones de 10 km) y norte ---
-x0, y0 = -71.80, EXTENT[2]+0.03   # abajo, al sur de las dos escenas
+MARGEN_ESCALA = 1.3   # km entre la barra y los bordes izquierdo e inferior del mapa (queda bajo la escena ascendente)
+y0 = EXTENT[2]+MARGEN_ESCALA/KM_LAT; x0 = EXTENT[0]+MARGEN_ESCALA/km_lon(y0)
 dx10 = 10/km_lon(y0); dy = 0.012
 for k, c in enumerate(("k", "w")):
     ax.add_patch(Rectangle((x0+k*dx10, y0), dx10, dy, fc=c, ec="k", lw=0.8, zorder=8))
