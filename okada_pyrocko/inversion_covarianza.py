@@ -32,6 +32,9 @@ from scipy.linalg import cholesky, solve_triangular
 from scipy.optimize import least_squares
 from scipy.spatial.distance import cdist
 from consistencia_detectabilidad import datos, vector_los, desplazamiento, rms_con, preparar, LIM, NOMBRES, MU, SEMILLA, SALIDA, BASE as CARPETA
+import sys as _sys
+_sys.path.insert(0, str((Path(__file__).resolve().parent if "__file__" in globals() else Path.cwd()).parent))
+import idioma_figuras  # noqa: F401  IDIOMA=en: figuras en inglés, con sufijo _en (ver idioma_figuras.py)
 
 CONTROL = CARPETA.parent / "pares_control" / "salida"
 COV = CONTROL / "covarianza_ruido_detalle.csv"

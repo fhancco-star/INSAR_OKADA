@@ -25,6 +25,9 @@ from matplotlib.lines import Line2D
 from matplotlib.patches import Rectangle
 from matplotlib.patheffects import withStroke
 from scipy.ndimage import binary_erosion
+import sys as _sys
+_sys.path.insert(0, str((Path(__file__).resolve().parent if "__file__" in globals() else Path.cwd()).parent))
+import idioma_figuras  # noqa: F401  IDIOMA=en: figuras en inglés, con sufijo _en (ver idioma_figuras.py)
 
 import os
 try:
@@ -92,6 +95,7 @@ POBLADOS = [("Maca", -71.770, -15.640), ("Achoma", -71.695, -15.650), ("Yanque",
             ("Chivay", -71.600, -15.640), ("Cabanaconde", -71.977, -15.619)]
 VOLCANES = [("Hualca Hualca", -71.872, -15.725), ("Sabancaya", -71.857, -15.787), ("Ampato", -71.878, -15.828)]
 COLOR_FALLA = {"AR-43-h": "#7b2cbf", "AR-43-g": "darkorange"}
+FALLAS_EN_MAPA = {"AR-43-h"}      # de fallas_cercanas solo se dibuja la AR-43-h (la AR-43-d va aparte); sin AR-43-g ni trazas sin código
 TRAZA_AR43D = AREA / "falla_AR43d_colihuire_huatajcucho.geojson"
 FALLAS_CERCANAS = AREA / "fallas_cercanas_epicentro.geojson"
 ALPHA_LOS = 0.85              # opacidad del LOS sobre el relieve sombreado
@@ -327,6 +331,8 @@ def dibujar_caracteristicas(ax, leyenda=True):
         ax.plot(t[:, 0], t[:, 1], color="firebrick", lw=2.0, zorder=4, path_effects=borde(2.0))
     for prop, tr in cercanas:
         cod = prop["codigo"]
+        if cod not in FALLAS_EN_MAPA:
+            continue
         ax.plot(tr[:, 0], tr[:, 1], color=COLOR_FALLA.get(cod, "darkorange"), lw=1.6, zorder=3,
                 ls="-" if cod != "sin código" else (0, (4, 2)), path_effects=borde(1.6))
     for nombre, lon, lat in VOLCANES:
@@ -376,8 +382,6 @@ def dibujar_caracteristicas(ax, leyenda=True):
          Line2D([], [], marker="D", ms=5.5, mfc="deepskyblue", mec="k", ls="", label="Centroide USGS"),
          Line2D([], [], color="firebrick", lw=2.0, label="Falla Colihuire–Huatajcucho (AR-43-d)"),
          Line2D([], [], color=COLOR_FALLA["AR-43-h"], lw=1.6, label="AR-43-h Hualca Hualca–Jatun Rumi"),
-         Line2D([], [], color=COLOR_FALLA["AR-43-g"], lw=1.6, label="AR-43-g Pungo–Hornillo"),
-         Line2D([], [], color="darkorange", lw=1.6, ls=(0, (4, 2)), label="Traza sin código (INGEMMET)"),
          Line2D([], [], marker="^", ms=7, mfc="saddlebrown", mec="k", ls="", label="Volcán"),
          Line2D([], [], marker="s", ms=4.5, mfc="w", mec="k", ls="", label="Poblado")]
     if EXTENT[1] - EXTENT[0] < 1.0:   # ventana acercada: una sola leyenda por figura, debajo del panel (b)

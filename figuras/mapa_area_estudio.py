@@ -111,6 +111,9 @@ from matplotlib.colors import LightSource, LinearSegmentedColormap, Normalize
 from matplotlib.cm import ScalarMappable
 from matplotlib.lines import Line2D
 from matplotlib.patches import Polygon, Rectangle
+import sys as _sys
+_sys.path.insert(0, str((Path(__file__).resolve().parent if "__file__" in globals() else Path.cwd()).parent))
+import idioma_figuras  # noqa: F401  IDIOMA=en: figuras en inglés, con sufijo _en (ver idioma_figuras.py)
 
 KM_LAT = 110.54
 def km_lon(lat): return 111.32*np.cos(np.radians(lat))

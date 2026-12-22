@@ -20,6 +20,9 @@ import math
 import numpy as np
 import pandas as pd
 from pyrocko.modelling import okada_ext, okada
+import sys as _sys
+_sys.path.insert(0, str((Path(__file__).resolve().parent if "__file__" in globals() else Path.cwd()).parent))
+import idioma_figuras  # noqa: F401  IDIOMA=en: figuras en inglés, con sufijo _en (ver idioma_figuras.py)
 
 BASE = Path(__file__).resolve().parent
 SALIDA = BASE / "salida"                 # se crea sola

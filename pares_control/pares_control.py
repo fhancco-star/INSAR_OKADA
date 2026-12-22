@@ -144,6 +144,9 @@ np.savez_compressed(SALIDA / "bloques_control.npz", **{f"{g[0]}_{t[:4]}_{n}": v 
 # %%  Figura: 2x2, misma escala, tras restar el plano ajustado a la zona estable de cada par
 import matplotlib.pyplot as plt
 from matplotlib.patheffects import withStroke
+import sys as _sys
+_sys.path.insert(0, str((Path(__file__).resolve().parent if "__file__" in globals() else Path.cwd()).parent))
+import idioma_figuras  # noqa: F401  IDIOMA=en: figuras en inglés, con sufijo _en (ver idioma_figuras.py)
 RUMBO = {"Ascendente": 347.64, "Descendente": 192.93}   # rumbo de vuelo alpha (°), Tabla 4 del artículo (SNAP, epicentro, maestra)
 
 
