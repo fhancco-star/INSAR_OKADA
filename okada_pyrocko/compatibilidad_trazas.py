@@ -4,7 +4,8 @@
 # cada falla en superficie (Ecuación 12 del artículo): delta = atan(z_c / d), con d la separación horizontal perpendicular al rumbo.
 # Separación: media de la distancia perpendicular al rumbo de la falla de los puntos de la traza (densificada cada 50 m) a menos de
 # 4 km del centroide. Mejor ajuste: covarianza_inversion.csv; intervalo del 95 % (percentiles 2.5 y 97.5): todas las muestras de las
-# dos corridas N115 de covarianza_muestras.npz, cada una con su propio centroide y su propia traza a menos de 4 km.
+# dos corridas N115 de covarianza_muestras.npz, cada una con su propio centroide y su propia traza a menos de 4 km, más un error de
+# digitalización de la traza de +-1 km (95 %; gaussiano, sigma = 1/1.96 km) en la separación, independiente en cada muestra.
 # Trazas digitalizadas de INGEMMET (2015): tramo oriental de la AR-43-d (Colihuire-Huatajcucho, N115), AR-43-h (Hualca Hualca-Jatun
 # Rumi, N131) y la traza sin código de rumbo N109.
 # Salida (en la subcarpeta salida/): compatibilidad_trazas.csv (Tabla 13 del artículo).
@@ -22,6 +23,8 @@ FALLAS = AQUI.parent / "figuras" / "datos"
 EPI = (-71.75, -15.80)                                   # epicentro del IGP (Tabla 1 del informe)
 KL, KN = 111.32 * math.cos(math.radians(EPI[1])), 110.54  # km por grado
 RADIO, PASO = 4.0, 0.05                                  # km
+ERR_DIG = 1.0 / 1.96                                     # km (1 sigma): +-1 km al 95 %
+SEMILLA = 20261216
 TRAZAS = [  # nombre, archivo, filtro de las propiedades, rumbo de la falla (grados)
     ("Colihuire-Huatajcucho (AR-43-d, or.)", "falla_AR43d_colihuire_huatajcucho.geojson", lambda p: True, 115),
     ("Hualca Hualca-Jatun Rumi (AR-43-h)", "fallas_cercanas_epicentro.geojson", lambda p: p.get("codigo") == "AR-43-h", 131),
@@ -73,7 +76,8 @@ if __name__ == "__main__":
     for nombre, archivo, filtro, rumbo in TRAZAS:
         P = traza(archivo, filtro)
         d0 = float(separacion(P, rumbo, np.array([b.dE]), np.array([b.dN]))[0]); a0 = float(angulo(b.z_centroide, d0))
-        d = separacion(P, rumbo, M[:, 0], M[:, 1]); ok = np.isfinite(d); a = angulo(zc[ok], d[ok])
+        d = separacion(P, rumbo, M[:, 0], M[:, 1]) + np.random.default_rng(SEMILLA).normal(0, ERR_DIG, len(M))
+        ok = np.isfinite(d); a = angulo(zc[ok], d[ok])
         lo, hi = np.percentile(a, [2.5, 97.5])
         # Sentido del plano necesario: hacia el lado del centroide visto desde la traza (NE si la traza queda al SO).
         sentido = "NE" if d0 > 0 else "SO"; f_ne = float((d[ok] > 0).mean())
