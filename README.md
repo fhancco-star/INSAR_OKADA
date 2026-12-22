@@ -34,6 +34,8 @@ okada_pyrocko/
                               comprobación con un plano de 5.2 × 5.0 km (tamaño de Wells y Coppersmith)
   consistencia_detectabilidad.py  Ajuste con una sola geometría y modelos directos por profundidad (Secciones 3.7, 4.5 y 4.6);
                               ejecutar después de la anterior y de pares_control/prueba_nula.py
+  compatibilidad_trazas.py    Buzamiento que uniría el centroide con cada traza cartografiada (Tabla 13 del artículo);
+                              ejecutar después de inversion_covarianza.py
 correccion_troposferica/
   tabla_gacos.py              Efecto de GACOS en una zona estable (Tabla 7 del artículo)
 pares_control/
@@ -102,6 +104,7 @@ fragmentos `.tex`) en una subcarpeta `salida/` junto al script. Leen los GeoJSON
 | `okada_pyrocko/inversion_okada_pyrocko.py` | además `scipy` y `pyrocko` (la inversión con multiarranque tarda varios minutos) |
 | `okada_pyrocko/inversion_covarianza.py` | los mismos que el anterior (la primera vez lee los productos InSAR); tarda cerca de una hora y usa hasta 8 GB de memoria |
 | `okada_pyrocko/consistencia_detectabilidad.py` | los mismos que el anterior; dibuja también el mapa de consistencia y la gráfica de detectabilidad según la profundidad (`python consistencia_detectabilidad.py figura` las rehace sin repetir los ajustes) |
+| `okada_pyrocko/compatibilidad_trazas.py` | `numpy pandas` (lee `salida/covarianza_inversion.csv` y `salida/covarianza_muestras.npz`, que escribe `inversion_covarianza.py`, y las trazas de `figuras/datos/`) |
 | `correccion_troposferica/tabla_gacos.py` | `numpy pandas rasterio matplotlib` |
 | `pares_control/pares_control.py` | `numpy pandas rasterio matplotlib scipy` |
 | `pares_control/prueba_nula.py` | `numpy pandas` (lee `salida/bloques_control.npz`, que escribe el script anterior) |
