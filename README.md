@@ -44,6 +44,14 @@ pares_control/
   rangos_lobulos.py           Rangos de los lóbulos citados en las Secciones 4.1 y 4.3 (LOS y 2.5D); ejecutar después de pares_control.py
   dispersion_coherencia.py    Dispersión del LOS según la coherencia en la zona estable (umbral de 0.6, Tabla 5 del artículo);
                               ejecutar después de pares_control.py
+licsar/
+  licsar_datos.py             Lista de pares LiCSAR y descarga recortada (alrededor del epicentro) de los productos a resolución completa
+  analisis_licsar.py          Verificación con LiCSAR: contraste local, serie acumulada, escalón y comprobaciones (Tabla 16 y Figura 11
+                              del artículo); ejecutar después de licsar_datos.py, okada_pyrocko/inversion_covarianza.py y
+                              pares_control/pares_control.py
+  inversion_licsar.py         Inversión de los datos LiCSAR con planos libres y obligados a contener las trazas (Tabla 17 del artículo);
+                              ejecutar después de licsar_datos.py y okada_pyrocko/inversion_covarianza.py
+  datos_licsar/               (se crea al descargar; no incluido) recortes de los productos LiCSAR
 sismicidad/
   comcat_ver.py               Sismicidad durante los pares InSAR según el IGP, el USGS (ComCat) y el ISC (tensores GCMT), réplica
                               de Mww 5.1, suma de momentos y distancias entre epicentros (Secciones 2.1, 2.3, 4.4 y 5.2);
@@ -101,6 +109,9 @@ fragmentos `.tex`) en una subcarpeta `salida/` junto al script. Leen los GeoJSON
 | `pares_control/tabla_lobulo.py` | `numpy pandas` (lee el mismo `bloques_control.npz`) |
 | `pares_control/dispersion_coherencia.py` | `numpy pandas` (lee el mismo `bloques_control.npz`) |
 | `pares_control/rangos_lobulos.py` | `numpy pandas scipy rasterio` (lee el mismo `bloques_control.npz` y los productos InSAR cosísmicos; escribe `salida/rangos_lobulos.txt`) |
+| `licsar/licsar_datos.py` | `numpy rasterio`; necesita conexión a internet. Descarga 54 archivos ya recortados (unos 100 MB) en `licsar/datos_licsar/` (la variable de entorno `LICSAR_DATOS` indica otra carpeta) |
+| `licsar/analisis_licsar.py` | `numpy pandas scipy rasterio matplotlib pyrocko` (lee `okada_pyrocko/salida/covarianza_inversion.csv` y `pares_control/salida/bloques_control.npz`) |
+| `licsar/inversion_licsar.py` | los mismos que el anterior (lee `okada_pyrocko/salida/covarianza_inversion.csv`); tarda unos minutos. `python inversion_licsar.py prueba` recupera una fuente sintética y comprueba la geometría de los planos ligados a las trazas |
 | `sismicidad/comcat_ver.py` | ninguno (solo la biblioteca estándar); consulta el catálogo público del IGP y los servicios FDSN del USGS y del ISC, y escribe en `salida/` `comcat_eventos.csv`, `igp_eventos.csv`, `isc_tensores.csv` y `sismicidad_resumen.txt`. Los catálogos pueden cambiar si las agencias revisan los eventos (consulta del artículo: 20 dic 2026) |
 
 Necesitan los productos InSAR (ver abajo). Si faltan, el script lo avisa y se detiene; si falta solo el DEM, dibuja
@@ -136,6 +147,13 @@ descendente 30 abril–24 mayo 2023 y ascendente 24 abril–18 mayo 2023 (mismas
 desplazamiento LOS en WGS84, coherencia y elevación) se generaron con el flujo de la Sección 3 del artículo y no
 se publican; para reproducir los resultados hay que procesar esos pares con los mismos parámetros.
 
+**Productos LiCSAR.** Los interferogramas de LiCSAR (COMET) son de acceso libre en el archivo CEDA
+(https://data.ceda.ac.uk/neodc/comet/data/licsar_products) y no se copian al repositorio: `licsar/licsar_datos.py` los descarga.
+Tramas 127D_10619_131313 (descendente) y 047A_10580_131313 (ascendente); por geometría, los 11 pares consecutivos entre marzo y
+agosto de 2023 y el par cosísmico de 24 días. Se usan la fase desenrollada (`geo.unw.tif`), la coherencia (`geo.cc.tif`) y el
+vector LOS (`metadata/*.geo.E/N/U.tif`). Algunos interferogramas reprocesados por LiCSAR tienen un píxel algo distinto (0.0010003°
+en vez de 0.001°); los scripts los remuestrean a la malla común de la trama.
+
 ## Advertencias sobre los datos
 
 - **Resultados preliminares:** los pares ascendente y descendente no son simultáneos y no tienen corrección GACOS;
@@ -164,6 +182,7 @@ se publican; para reproducir los resultados hay que procesar esos pares con los 
 - Boletín en línea del International Seismological Centre (https://doi.org/10.31905/D808B830), con los tensores del proyecto Global CMT.
 - Mecanismo focal y evento us7000k5zj, USGS; réplica us7000k603 y catálogo ComCat (servicio FDSN de eventos), USGS.
 - Relieve: Copernicus GLO-30 DEM (ESA).
+- Interferogramas LiCSAR (COMET), archivo CEDA: contienen datos modificados de Copernicus Sentinel (2023).
 - Límites de países: Natural Earth (dominio público).
 
 ## Licencia

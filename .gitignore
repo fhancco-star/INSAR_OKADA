@@ -8,6 +8,8 @@ dem/
 *.dim
 datos_insar/
 **/datos_insar/
+datos_licsar/
+**/datos_licsar/
 
 # --- Salidas que se regeneran al ejecutar los scripts ---
 salida/
